@@ -296,6 +296,8 @@ function chiefLbl(){const c=chief();return c?'編集長・'+c.name:'社長（編
 const ROOMG={6:{nm:'6人部屋',ok:['chief','tantou','zatsumu','kenshu'],next:9,sold:8000,cost:300,rent:15,place:'駅裏の雑居ビル3階'},9:{nm:'9人部屋',ok:['chief','vice','tantou','zatsumu','kenshu'],next:12,sold:20000,cost:600,rent:28,place:'商店街のビル2階'},12:{nm:'12人部屋',ok:null,next:24,sold:50000,cost:1000,rent:45,place:'大通りのオフィスビル'}};
 function headCount(){return 1+S.staff.filter(x=>!['quit','retired','dead'].includes(x.role)).length;}
 function roomFree(){return S.small?Math.max(0,(S.room||6)-headCount()):99;}
+/* ver.624：小さい会社では、もう席に座っている人の配置換えは自由（人数は増えない）。部屋で置けない役職と、編集長2人目だけだめ */
+function roleFull(r,st){if(S&&S.small&&st&&S.staff.includes(st)&&!['quit','retired','dead'].includes(st.role)){const G=ROOMG[S.room||6];if(G.ok&&!G.ok.includes(r))return true;if(r==='chief')return byRole('chief').length>=1;return false;}return byRole(r).length>=capOf(r);}
 function capOf(r){if(S&&S.small){const G=ROOMG[S.room||6];const now=byRole(r).length;if(G.ok&&!G.ok.includes(r))return now;if(r==='chief')return 1;return now+roomFree();}
   const c0=capOf0(r);if(S&&S.seat&&S.seat[r]!=null)return Math.min(c0,S.seat[r]);return c0;}
 function roomNote(){if(!S.small)return '';const f=roomFree();return '<div class="card"><div class="t" style="font-size:17px">事務所：'+ROOMG[S.room||6].nm+'（いま '+headCount()+' / '+(S.room||6)+'人）'+(f?'。あと'+f+'人雇える':'。<b style="color:#ff8a78">この部屋はもういっぱい</b>')+'</div></div>';}
@@ -667,7 +669,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='622';
+const GAME_VER='625';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -812,7 +814,8 @@ function womSpeed(){const aw=(S.mag&&S.mag.aware)||10;return clamp(0.05+aw/100*0
 /* ver.584：有名作品（単行本のシリーズ累計30万部以上）が何本載っているか。知っている作品が多い雑誌ほど、新しい読者が手に取る */
 /* ver.584：面白さ70点をこえた作品は、ときどき世の中に取り上げられる。単行本が売れる */
 /* ver.585：原稿取り。締め切り前に「原稿が危ない」先生が出る。誰が取りに行くか */
-function roomMonth(bk){if(S.choreAdin&&bk){bk.adin=(bk.adin||0)+S.choreAdin;S.choreAdin=0;}if(!S.small||!S.mag)return;const G=ROOMG[S.room||6];const rent=Math.round(G.rent*1e4*eraF()/1000)*1000;S.money-=rent;if(bk)bk.other=(bk.other||0)+rent;
+function shinWaitTick(){if(!S.small||!(S.shinWait||[]).length||roomFree()<=0)return;const c=S.shinWait.shift();delete c.naitei;c.role='kenshu';c.joinY=S.y;c.ki=S.y-(START_Y-1);c.hidden=1;S.staff.push(c);S.pendingEvents.push({who:'人事',t:'机が空いたので、自宅で待っていた'+c.name+'が出社してきました。'});}
+function roomMonth(bk){shinWaitTick();if(S.choreAdin&&bk){bk.adin=(bk.adin||0)+S.choreAdin;S.choreAdin=0;}if(!S.small||!S.mag)return;const G=ROOMG[S.room||6];const rent=Math.round(G.rent*1e4*eraF()/1000)*1000;S.money-=rent;if(bk)bk.other=(bk.other||0)+rent;
   const sc=byRole('zatsumu').find(x=>!x.hidden);const who=sc?'秘書・'+sc.name:'社長のひとりごと';const sold=(S.lastResult&&S.lastResult.sold)||0;const free=roomFree();
   /* 引っ越しの話：部屋がいっぱいで、部数もそこそこ伸びたとき */
   if(S.mag.launched&&free<=0&&sold>=G.sold&&S.moveOK!==S.room){S.moveOK=S.room;const nx=G.next;(S.popups=S.popups||[]).push({news:'deal',t:(sc?sc.name+'「':'「')+'社長、この部屋はもういっぱいです。部数も'+Math.round(sold/1000)/10+'万部まで来ましたし、'+(nx===24?'となりの部屋も借りて、2部屋にしませんか？':'もう少し広いところに移りませんか？')+'」（「建築」から引っ越せる）'});return;}
@@ -833,7 +836,7 @@ const UNK='<span style="color:#b0a890">？？</span>';
 /* ver.619：社長の能力はかくしてある（B〜S）。成果で見えてくる */
 function presAb(k){S.presAb=S.presAb||{};if(S.presAb[k]==null){const r=R();S.presAb[k]=r<0.4?ri(70,79):r<0.8?ri(80,89):ri(90,97);}return S.presAb[k];}
 const CHORE_AB={senmon:'eigyo',conv:'eigyo',henpon:'eigyo',press:'senden',present:'senden',sign:'senden',paper:'keiri',mochi:'henshu',sokubai:'henshu',sashi:'henshu',souji:'keiri',tori:'eigyo',chain:'eigyo',indie:'eigyo',ad:'eigyo',poster:'senden',print:'keiri',books:'keiri',name:'henshu',col:'henshu'};
-function chorePeople(){const L=[{id:'pres',name:(S.pres&&S.pres.name)||'社長',role:'社長',ev:50}];for(const x of S.staff){if(x.hidden||['quit','retired','dead'].includes(x.role))continue;L.push({id:x.id,name:x.name,role:ROLES[x.role]||x.role,ev:x.eigyo??(x.henshu??45),st:x});}return L;}
+function chorePeople(){const L=[{id:'pres',name:(S.pres&&S.pres.name)||'社長',role:'社長',ev:50}];for(const x of S.staff){if(x.hidden||['quit','retired','dead','mi','kenshu','souko'].includes(x.role))continue;L.push({id:x.id,name:x.name,role:ROLES[x.role]||x.role,ev:x.eigyo??(x.henshu??45),st:x});}return L;}
 /* ver.616：選べるのは、なくなった部署（営業・宣伝・経理）がやっていた仕事と、編集の仕事。「ふだんの仕事」はやめて、決めなければ前の仕事を続ける */
 function choreOpts(p){const o=[];const d=initDist();const H=t=>o.push(['#',t]);
   H('営業');
@@ -935,7 +938,7 @@ function tvMonth(){if(!S.mag||!S.mag.launched)return;if(S.tvK&&S.y*12+S.m-S.tvK<
 function famOf(m){try{cserInit();const e=S.cser[String(m.id)+'|'+m.title];const v=e?e.sold:0;return v>=300000?1:v>=100000?0.4:0;}catch(e){return 0;}}
 function famCount(list){return (list||serials()).reduce((a,m)=>a+famOf(m),0);}
 function famMul(n){return 1+0.08*Math.min(6,n);}
-function funWord(v){return v<25?['つまらない','#e07a6e']:v<35?['いまいち','#e8a040']:v<45?['ふつう','#d8d0b0']:v<55?['おもしろい','#8fd18f']:v<65?['かなりおもしろい','#6fd0e0']:v<75?['大人気','#ffd970']:['伝説級','#ff9ad0'];}
+function funWord(v){return v<40?['つまらない','#e07a6e']:v<50?['いまいち','#e8a040']:v<60?['ふつう','#d8d0b0']:v<65?['おもしろい','#8fd18f']:v<70?['かなりおもしろい','#6fd0e0']:v<80?['大人気','#ffd970']:['伝説級','#ff9ad0'];}
 function funBar(){if(!S.mag||!S.mag.launched||S.funAvg==null)return '';const v=S.funAvg,w=funWord(v);const fc=serials().filter(m=>famOf(m)>=1).length;return '<span class="fun">雑誌の面白さ <b style="color:'+w[1]+'">'+v+'点</b>（'+w[0]+'）　有名作品 <b>'+fc+'本</b></span>';}
 function demandFor0(list,colorId){
   const parts=[];let sum=0;
@@ -2945,11 +2948,12 @@ function shinGen(){if(!S.mag||!S.mag.launched||S.shinY===S.y)return;S.shinY=S.y;
     const ks=['henshu','bigan','kikaku','eigyo','jimu'];const best=ks.sort((a,b)=>c[b]-c[a])[0];c.likes=R()<0.65+q/400?best:pick(ks);S.shin.push(c);}
   rivPush({news:'shinapp',n});}
 function shinJoin(){if(!S.shin||!S.shin.length||S.m<4||S.m>9||S.shinJoinY===S.y)return;if(S.y<=S.shinY)return;S.shinJoinY=S.y;
-  const ns=S.shin.filter(c=>c.naitei);S.shin=[];if(!ns.length)return;
+  let ns=S.shin.filter(c=>c.naitei);S.shin=[];if(!ns.length)return;
+  if(S.small){const f=roomFree();if(ns.length>f){S.shinWait=(S.shinWait||[]).concat(ns.slice(f));ns=ns.slice(0,f);}if(!ns.length)return;}
   for(const c of ns){delete c.naitei;c.role='kenshu';c.joinY=S.y;c.ki=S.y-(START_Y-1);c.hidden=1;S.staff.push(c);if(S.clock&&S.clock.t<0.9){c.arrTmp={k:dayKey(),t:Math.min(0.95,S.clock.t+0.04)};c.hello=1;}}
   rivPush({news:'shinjoin',y:S.y,names:ns.map(c=>c.name+'（'+c.uni+'）')});}
 function shinHTML(){const L=S.shin||[];const nN=L.filter(c=>c.naitei).length;
-  let h='<div class="card"><div class="s" style="font-size:17px">'+(L.length?'来年4月入社の新卒。内定を出した人が4月に入社して、研修（1か月）のあと力がわかる。面接の印象はヒント（秘書の事務力が高いほど当たる）。<br><b>内定 '+nN+'人</b>・入社後の月給 合計 約'+yen(L.filter(c=>c.naitei).reduce((a,c)=>a+salary(Object.assign({},c,{role:'kenshu'})),0)):'新卒の応募は、毎年10月に来る（4月入社）。')+'</div></div>';
+  let h='<div class="card"><div class="s" style="font-size:17px">'+(L.length?'来年4月入社の新卒。'+(S.small?'空いている机の数までしか内定を出せない（あと'+roomFree()+'人）。':'')+'内定を出した人が4月に入社して、研修（1か月）のあと力がわかる。面接の印象はヒント（秘書の事務力が高いほど当たる）。<br><b>内定 '+nN+'人</b>・入社後の月給 合計 約'+yen(L.filter(c=>c.naitei).reduce((a,c)=>a+salary(Object.assign({},c,{role:'kenshu'})),0)):'新卒の応募は、毎年10月に来る（4月入社）。')+'</div></div>';
   const bar=S.hireBar||0;const vis=L.filter(c=>!bar||c.naitei||(c.estTop??0)>=bar);if(bar&&vis.length<L.length)h+='<div class="card"><div class="s" style="font-size:17px">書類選考で '+(L.length-vis.length)+'人を落とした。残り '+vis.length+'人。</div></div>';
   for(const c of vis){const col={'光るものがある':'#ffd970','よさそう':'#7ad08a','ふつう':'#c8c0b0','ぱっとしない':'#9a9088'}[c.imp];
     h+='<div class="card" style="'+(c.naitei?'border:2px solid #ffb0c8':'')+'"><div class="line"><b>'+esc(c.name)+'</b><span class="s">'+c.age+'歳・'+esc(c.uni)+'</span></div><div class="s" style="font-size:17px">面接の印象：<b style="color:'+col+'">'+c.imp+'</b>・やりたいこと：'+STATN[c.likes]+'</div><div class="row"><button class="btn'+(c.naitei?'':' pri')+'" data-act="naitei" data-arg="'+c.id+'">'+(c.naitei?'内定を取り消す':'内定を出す')+'</button></div></div>';}
@@ -6297,7 +6301,7 @@ function hire(id,role){
 function assignTeam(s){if(s.role==='vice'){const z=byRole('vice').some(v=>v.team===0&&v!==s);s.team=z?1:0;}if(s.role==='tantou'){const a=byRole('tantou').filter(t=>t.team===0&&t!==s).length,b=byRole('tantou').filter(t=>t.team===1&&t!==s).length;if(S.desks){const f0=deskCount('t0')-a,f1=deskCount('t1')-b;s.team=f0>0&&(f0>=f1||f1<=0)?0:f1>0?1:(a<=b?0:1);}else s.team=a<=b?0:1;}}
 function setRole(id,role){
   const s=staffById(id);if(!s)return;
-  if(role!=='fire'&&byRole(role).length>=capOf(role))return toast(ROLES[role]+'の席がいっぱいです');
+  if(role!=='fire'&&roleFull(role,s))return toast(S.small?(ROLES[role]||'その役')+'は、この部屋にはまだ置けません':ROLES[role]+'の席がいっぱいです');
   if(role==='fire'){S.staff=S.staff.filter(x=>x!==s);for(const m of S.manga)if(m.tantou===s.id){m.tantou=null;if(m.status==='serial'||m.status==='queue')assignTantou(m);}say('人事',s.name+'を解雇しました。');}
   else{const from=s.role;s.role=role;assignTeam(s);if(from==='tantou')for(const m of S.manga)if(m.tantou===s.id&&(m.status==='serial'||m.status==='queue'))assignTantou(m);say('人事',s.name+'を'+ROLES[role]+'にしました。');}
   save();render();
@@ -6754,7 +6758,7 @@ function sheetStaff(){
       if(!list.length)h+='<div class="card"><div class="s">まだいません。採用しよう。</div></div>';
       for(const s of list){
         const load=r==='tantou'?'　担当 '+loadOf(s)+'本・持ち駒 '+stockOf(s).length+'人・'+hanName(s.team||0):(r==='vice'?'　'+hanName(s.team||0):'');
-        h+='<div class="card" style="display:flow-root"><canvas data-face="s:'+s.id+'" width="48" height="48" class="fcv"></canvas><div class="line"><b>'+esc(s.name)+' <span style="font-family:var(--f-dot);color:var(--accent)">Lv.'+(s.lv||1)+'</span></b><span class="s">'+s.age+'歳・'+staffOrigin(s)+'・月給 '+yen(salary(s))+load+'</span></div>'+(r==='tantou'?tanList(s):'')+rks(s)+lvBlock(s)+(s.hidden||bestRole(s)===s.role||(s.role==='vice'&&bestRole(s)==='tantou')?'':'<div class="s">向いている役職：'+ROLES[bestRole(s)]+'</div>')+(expand===s.id?'<div class="row">'+Object.keys(ROLES).filter(x=>x!==s.role&&x!=='kenshu'&&x!=='mi'&&!(x==='senmu'&&!(S.sub&&S.sub.staff))&&!(s.hidden&&x!=='souko')).map(x=>'<button class="btn" data-act="role" data-arg="'+s.id+':'+x+'"'+(byRole(x).length>=capOf(x)?' disabled':'')+'>'+ROLES[x]+'へ</button>').join('')+'<button class="btn danger" data-act="role" data-arg="'+s.id+':fire">解雇</button></div>'+(S.tri&&s.role!=='chief'?'<div class="row">'+[1,2].filter(k=>S.tri.mags[k]).map(k=>'<button class="btn" data-act="trisends" data-arg="'+s.id+':'+k+'">'+esc(MQ(k))+'に回す</button>').join('')+'</div>':'')+(S.sub&&S.sub.staff&&!s.kiryu?'<div class="row"><button class="btn" data-act="subsendask" data-arg="'+s.id+'">「'+esc(S.sub.mag)+'」に出向させる</button></div>':'')+'<label class="s" for="sn-'+s.id+'">名前を変える</label><div class="row"><input type="text" id="sn-'+s.id+'" value="'+esc(s.name)+'" maxlength="12" style="flex:1;min-width:0"><button class="btn pri" data-act="srename" data-arg="'+s.id+'">決定</button></div>':'<div class="row"><button class="btn" data-act="expand" data-arg="'+s.id+'">配置・解雇</button></div>')+'</div>';
+        h+='<div class="card" style="display:flow-root"><canvas data-face="s:'+s.id+'" width="48" height="48" class="fcv"></canvas><div class="line"><b>'+esc(s.name)+' <span style="font-family:var(--f-dot);color:var(--accent)">Lv.'+(s.lv||1)+'</span></b><span class="s">'+s.age+'歳・'+staffOrigin(s)+'・月給 '+yen(salary(s))+load+'</span></div>'+(r==='tantou'?tanList(s):'')+rks(s)+lvBlock(s)+(s.hidden||bestRole(s)===s.role||(s.role==='vice'&&bestRole(s)==='tantou')?'':'<div class="s">向いている役職：'+ROLES[bestRole(s)]+'</div>')+(expand===s.id?'<div class="row">'+Object.keys(ROLES).filter(x=>x!==s.role&&x!=='kenshu'&&x!=='mi'&&!(x==='senmu'&&!(S.sub&&S.sub.staff))&&!(s.hidden&&x!=='souko')).map(x=>'<button class="btn" data-act="role" data-arg="'+s.id+':'+x+'"'+(roleFull(x,s)?' disabled':'')+'>'+ROLES[x]+'へ</button>').join('')+'<button class="btn danger" data-act="role" data-arg="'+s.id+':fire">解雇</button></div>'+(S.tri&&s.role!=='chief'?'<div class="row">'+[1,2].filter(k=>S.tri.mags[k]).map(k=>'<button class="btn" data-act="trisends" data-arg="'+s.id+':'+k+'">'+esc(MQ(k))+'に回す</button>').join('')+'</div>':'')+(S.sub&&S.sub.staff&&!s.kiryu?'<div class="row"><button class="btn" data-act="subsendask" data-arg="'+s.id+'">「'+esc(S.sub.mag)+'」に出向させる</button></div>':'')+'<label class="s" for="sn-'+s.id+'">名前を変える</label><div class="row"><input type="text" id="sn-'+s.id+'" value="'+esc(s.name)+'" maxlength="12" style="flex:1;min-width:0"><button class="btn pri" data-act="srename" data-arg="'+s.id+'">決定</button></div>':'<div class="row"><button class="btn" data-act="expand" data-arg="'+s.id+'">配置・解雇</button></div>')+'</div>';
       }
     }
   } else {
@@ -7793,7 +7797,7 @@ function showPop0(){if(OP&&OP.enter){$('pop').hidden=true;return;}
     return;}
   if(o.haizoku){const st=staffById(o.id);if(!st||st.role!=='mi'){q.shift();return showPop();}
     const roles=['chief','vice','tantou','zatsumu','eibu','eigyo','senbu','senden','keibu','keiri'];
-    el.innerHTML='<div class="box"><h3 id="pop-h">研修おわり！</h3><div class="s">新入社員 '+esc(st.name)+'（'+st.age+'歳）の力がわかりました。</div>'+rks(st,bestRole(st))+'<div class="t">向いている役職：<b style="color:var(--accent)">'+ROLES[bestRole(st)]+'</b></div><div class="sec" style="font-size:17px">配属先を決める</div><div class="row">'+roles.map(r=>'<button class="btn'+(r===bestRole(st)?' pri':'')+'" data-act="haizoku" data-arg="'+st.id+':'+r+'"'+(byRole(r).length>=capOf(r)?' disabled':'')+'>'+ROLES[r]+'</button>').join('')+'</div><button class="btn" data-act="haizoku" data-arg="'+st.id+':mi">あとで決める（未配属）</button></div>';
+    el.innerHTML='<div class="box"><h3 id="pop-h">研修おわり！</h3><div class="s">新入社員 '+esc(st.name)+'（'+st.age+'歳）の力がわかりました。</div>'+rks(st,bestRole(st))+'<div class="t">向いている役職：<b style="color:var(--accent)">'+ROLES[bestRole(st)]+'</b></div><div class="sec" style="font-size:17px">配属先を決める</div><div class="row">'+roles.map(r=>'<button class="btn'+(r===bestRole(st)?' pri':'')+'" data-act="haizoku" data-arg="'+st.id+':'+r+'"'+(roleFull(r,st)?' disabled':'')+'>'+ROLES[r]+'</button>').join('')+'</div><button class="btn" data-act="haizoku" data-arg="'+st.id+':mi">あとで決める（未配属）</button></div>';
     el.hidden=false;return;}
   if(o.chorei){el.innerHTML=chorePop(o);el.hidden=false;return;}
   if(o.chorerep){el.innerHTML=choreRepPop(o);el.hidden=false;return;}
@@ -7875,7 +7879,7 @@ function act(b){
   const a=b.dataset.act,arg=b.dataset.arg;
   if(!b._cf){const cf=cfText(a,arg);if(cf){gAsk(cf,()=>act({dataset:{act:a,arg},_cf:1}),'決定','戻る');return;}}
   switch(a){
-    case 'haizoku':{const[id,r]=arg.split(':');const st=staffById(+id);if(st){if(r!=='mi'){if(byRole(r).length>=capOf(r)){toast(ROLES[r]+'の席がいっぱいです');break;}st.role=r;assignTeam(st);say('人事',st.name+'を'+ROLES[r]+'に配属しました。');}else say('人事',st.name+'は未配属のまま。「社員」からあとで配属できる。');}(S.popups||[]).shift();save();render();showPop();break;}
+    case 'haizoku':{const[id,r]=arg.split(':');const st=staffById(+id);if(st){if(r!=='mi'){if(roleFull(r,st)){toast(ROLES[r]+'の席がいっぱいです');break;}st.role=r;assignTeam(st);say('人事',st.name+'を'+ROLES[r]+'に配属しました。');}else say('人事',st.name+'は未配属のまま。「社員」からあとで配属できる。');}(S.popups||[]).shift();save();render();showPop();break;}
     case 'mlvup':{const[id,k]=arg.split(':');const m=S.manga.find(x=>x.id===+id);if(m&&m.pts>0&&m[k]<m.cap){const b=rank(m[k]);m[k]=Math.min(m.cap,m[k]+ptGain(m[k]));m.pts--;toast(m.name+'先生の'+({story:'話',ga:'絵',kousei:'構成',enshutsu:'演出'})[k]+'が上がった'+(b!==rank(m[k])?'（'+b+'→'+rank(m[k])+'）':''));save();drawSheet();render();}break;}
     case 'mdeshi':{const m=S.manga.find(x=>x.id===+arg);if(m&&mOgo(m)&&!m.deshi){const d=deshiTake(m);(S.popups=S.popups||[]).push({rid:'st',news:'story',who:'nar',t:m.name+'先生が、弟子をとった。<br><b>'+esc(d.name)+'</b>（'+d.age+'歳）。「'+DS_WISH[d.want]+'」<br>最低2年は、先生のもとで修行する。'});save();drawSheet();render();try{showPop();}catch(e){}}break;}
     case 'mjuku':{const[id,k]=arg.split(':');const m=S.manga.find(x=>x.id===+id);if(m&&m.pts>0&&mCapped(m)){mTraits(m);let t='';
@@ -7958,7 +7962,7 @@ function actRest(a,arg,b){
       if(m&&m.status==='serial'){if(keep){m.months=Math.max(m.months,1);say('担当','説得に行って、'+m.name+'先生に連載を続けてもらえることになりました。');}else{const tt=m.title;const v=cancelSerial(m,'end');say('編集長','「'+tt+'」は円満に最終回。全'+v+'巻です。');}}
       S.reports.splice(+arg,1);save();drawSheet();break;}
     case 'role':{const[id,r]=arg.split(':');expand=null;setRole(+id,r);drawSheet();break;}
-    case 'naitei':{const c=(S.shin||[]).find(x=>x.id===+arg);if(c){c.naitei=!c.naitei;save();drawSheet();}break;}
+    case 'naitei':{const c=(S.shin||[]).find(x=>x.id===+arg);if(c){if(!c.naitei&&S.small&&(S.shin||[]).filter(x=>x.naitei).length>=roomFree()){toast('机が足りません（あと'+roomFree()+'人分）');break;}c.naitei=!c.naitei;save();drawSheet();}break;}
     case 'hire':{const[id,r]=arg.split(':');expand=null;hire(+id,r);drawSheet();break;}
     case 'offer':{const[id,k]=arg.split(':');offer(+id,k==='1'||k==='4',k==='2'||k==='3',k==='3'||k==='4'||k==='5');drawSheet();break;}
     case 'prize':prize();drawSheet();break;
@@ -11041,7 +11045,7 @@ setCvH(OH);sheet='title';drawSheet();$('onav').hidden=true;
   setTimeout(()=>{const p=$('sp2');if(p)p.style.opacity='1';},400);setTimeout(()=>{const p=$('sp2');if(p)p.style.opacity='0';},3400);setTimeout(end,4600);})();
 drawOffice();
 cloudInit();
-window.__G={funOf,funTarget,demandFor0,pageFee,salary,reach,navGrid,route,get S(){return S},ranking,endTurn,launch,hire,offer,setRole,makeReports,halfOk,start,serials,byRole,score,freshState,anAccept,aMul,phase3Tick,exclCount,exclCap,exclFull,act,startPrologue,funTarget,newStaff,rookieManga,newManga,ptGain,assignTantou,monthEnd,salary,printK,whyBlock,tvMonth,famCount,showPop,openSheet,sheetBuild,dangerPop,applyRestart,capOf,dangerGo,tripTick,presAway,roomMonth,headCount,roomFree,hire,startFromRestart,rsCore,choreResolve,choreTick,sheetChorei,distCalc,dbg:()=>({OP:!!OP,OVN,sheet,paused:S.paused,intro:!!S.intro})};
+window.__G={funOf,funTarget,demandFor0,pageFee,salary,reach,navGrid,route,get S(){return S},ranking,endTurn,launch,hire,offer,setRole,makeReports,halfOk,start,serials,byRole,score,freshState,anAccept,aMul,phase3Tick,exclCount,exclCap,exclFull,act,startPrologue,funTarget,newStaff,rookieManga,newManga,ptGain,assignTantou,monthEnd,salary,printK,whyBlock,tvMonth,famCount,showPop,openSheet,sheetBuild,dangerPop,applyRestart,capOf,dangerGo,tripTick,presAway,roomMonth,headCount,roomFree,hire,startFromRestart,rsCore,shinJoin,shinWaitTick,chorePeople,choreResolve,choreTick,sheetChorei,distCalc,dbg:()=>({OP:!!OP,OVN,sheet,paused:S.paused,intro:!!S.intro})};
 })();
 
 </script>
