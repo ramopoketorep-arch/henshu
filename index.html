@@ -300,7 +300,7 @@ function roomFree(){return S.small?Math.max(0,(S.room||6)-headCount()):99;}
 function roleFull(r,st){if(S&&S.small&&st&&S.staff.includes(st)&&!['quit','retired','dead'].includes(st.role)){const G=ROOMG[S.room||6];if(G.ok&&!G.ok.includes(r))return true;if(r==='chief')return byRole('chief').length>=1;return false;}return byRole(r).length>=capOf(r);}
 function capOf(r){if(S&&S.small){const G=ROOMG[S.room||6];const now=byRole(r).length;if(G.ok&&!G.ok.includes(r))return now;if(r==='chief')return 1;return now+roomFree();}
   const c0=capOf0(r);if(S&&S.seat&&S.seat[r]!=null)return Math.min(c0,S.seat[r]);return c0;}
-function roomNote(){if(!S.small)return '';const f=roomFree();return '<div class="card"><div class="t" style="font-size:17px">事務所：'+ROOMG[S.room||6].nm+'（いま '+headCount()+' / '+(S.room||6)+'人）'+(f?'。あと'+f+'人雇える':'。<b style="color:#ff8a78">この部屋はもういっぱい</b>')+'</div></div>';}
+function roomNote(){if(!S.small)return '';const f=roomFree();return '<div class="card"><div class="t" style="font-size:17px">事務所：'+ROOMG[S.room||6].nm+'（いま '+headCount()+' / '+(S.room||6)+'人・社長もふくむ）'+(f?'。あと'+f+'人雇える':'。<b style="color:#ff8a78">この部屋はもういっぱい</b>')+'</div></div>';}
 function capOf0(r){if(S&&S.desks){if(r==='tantou')return Math.min(S.lux?18:CAP.tantou,deskCount('t'));/* 叔父の広い編集部は、担当18席 */if(r==='vice')return Math.min(2,deskCount('v'));if(DESKS_OF[r])return DESKS_OF[r].filter(hasDesk).length;}return (r==='senden'||r==='keiri')&&S&&S.rooms&&S.rooms.gyomu?3:CAP[r];}
 const CAP={chief:1,vice:2,tantou:9,zatsumu:1,eibu:1,eigyo:3,senbu:1,senden:2,keibu:1,keiri:2,kenshu:99,mi:99,souko:99};
 const PRICES=[[1970,1,150],[1974,4,180],[1979,4,220],[1984,4,250],[1989,4,260],[1993,4,280],[1997,4,300]];
@@ -669,7 +669,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='625';
+const GAME_VER='628';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -818,7 +818,9 @@ function shinWaitTick(){if(!S.small||!(S.shinWait||[]).length||roomFree()<=0)ret
 function roomMonth(bk){shinWaitTick();if(S.choreAdin&&bk){bk.adin=(bk.adin||0)+S.choreAdin;S.choreAdin=0;}if(!S.small||!S.mag)return;const G=ROOMG[S.room||6];const rent=Math.round(G.rent*1e4*eraF()/1000)*1000;S.money-=rent;if(bk)bk.other=(bk.other||0)+rent;
   const sc=byRole('zatsumu').find(x=>!x.hidden);const who=sc?'秘書・'+sc.name:'社長のひとりごと';const sold=(S.lastResult&&S.lastResult.sold)||0;const free=roomFree();
   /* 引っ越しの話：部屋がいっぱいで、部数もそこそこ伸びたとき */
-  if(S.mag.launched&&free<=0&&sold>=G.sold&&S.moveOK!==S.room){S.moveOK=S.room;const nx=G.next;(S.popups=S.popups||[]).push({news:'deal',t:(sc?sc.name+'「':'「')+'社長、この部屋はもういっぱいです。部数も'+Math.round(sold/1000)/10+'万部まで来ましたし、'+(nx===24?'となりの部屋も借りて、2部屋にしませんか？':'もう少し広いところに移りませんか？')+'」（「建築」から引っ越せる）'});return;}
+  /* ver.628：話を聞きのがしても、3か月ごとに秘書がもう一度言う */
+  if(S.mag.launched&&S.moveOK===S.room&&S.turns-(S.moveRemT||0)>=3){S.moveRemT=S.turns;(S.popups=S.popups||[]).push({news:'deal',t:(sc?sc.name+'「':'「')+'社長、引っ越しの件、どうしましょう？もっと広い'+(ROOMG[G.next]?ROOMG[G.next].nm:'ところ')+'なら、人も増やせます」（「☎ 電話」から引っ越せる）'});return;}
+  if(S.mag.launched&&sold>=G.sold&&S.moveOK!==S.room){S.moveOK=S.room;S.moveRemT=S.turns;const nx=G.next;(S.popups=S.popups||[]).push({news:'deal',t:(sc?sc.name+'「':'「')+'社長、'+(free<=0?'この部屋はもういっぱいです。部数も':'部数が')+Math.round(sold/1000)/10+'万部まで来ましたし、'+(nx===24?'となりの部屋も借りて、2部屋にしませんか？':'もう少し広いところに移りませんか？')+'」（「☎ 電話」から引っ越せる）'});return;}
   /* 社員を増やす話：再出発から1年たって、部屋に空きがあるとき（半年に1回まで） */
   if(S.mag.launched&&free>0&&S.turns-(S.oustT||0)>=12&&S.turns-(S.hireAdvT||-99)>=6&&R()<0.5){S.hireAdvT=S.turns;S.pendingEvents.push({dept:'社長室',who,t:'社長、そろそろ社員をもう一人増やしてはどうでしょう。赤字は赤字ですが、'+(byRole('tantou').some(t=>loadOf(t)>=3)?'担当が手いっぱいで、先生を育てる余裕がありません。':'机がひとつ空いたままです。')+'（いま'+headCount()+' / '+(S.room||6)+'人）'});}}
 /* ===== ver.615：朝礼。部署がないあいだ（小さな事務所）は、社長が毎朝、一人ひとりに今日の仕事を割り振る ===== */
@@ -4713,7 +4715,7 @@ function nextStep(){try{if(!S||!S.mag||S.mag.launched||S.ending)return null;if(t
 function nextStepRender(){const el=$('nextstep');if(!el)return;const ns=nextStep();for(const b of document.querySelectorAll('.cmds .glow'))b.classList.remove('glow');
   if(!ns){el.hidden=true;return;}el.hidden=false;el.innerHTML='<span class="ns-k">次にやること</span><span>'+ns.t+'</span>'+(ns.sheet?'<span class="ns-go">▶</span>':'');el.style.borderColor=ns.ready?'#8fd18f':'';
   if(ns.btn&&!sheet&&!choreOn()){const b=$(ns.btn);if(b)b.classList.add('glow');}}
-function phoneHot(){try{if(!S||!S.mag)return false;if(typeof kokinOK==='function'&&kokinOK()&&!S.kokin)return true;if(S.hqBuild||(S.land&&!S.hq))return true;
+function phoneHot(){try{if(!S||!S.mag)return false;if(S.small&&S.moveOK===S.room)return true;if(typeof kokinOK==='function'&&kokinOK()&&!S.kokin)return true;if(S.hqBuild||(S.land&&!S.hq))return true;
   if(S.ousted&&S.mag.launched&&!S.land){const lp=landPrice();if(S.money>=lp||(S.money>=lp*0.5&&!S.mort))return true;}if(S.mort&&S.mort.demand)return true;}catch(e){}return false;}
 function sheetPhone(){
   let h=head('電話')+tabs([['bank','銀行'],['fudo','不動産屋'],['kenchiku','建築業者'],['naisou','内装']])+'<div class="sh-body">';
@@ -9684,7 +9686,7 @@ function seatsSmall(){const M=seatsUnei();const out={pres:M.pres,sec:M.sec};
   const n=Math.max(3,(S.room||6)-3);
   SMALL_IS.forEach(([ix,y],i)=>{const a=SMALL_T[i*2],b=SMALL_T[i*2+1];if(i*2<n)out[a]={side:'right',X0:ix,Y0:y,ix,y};if(i*2+1<n)out[b]={side:'left',X0:ix+62,Y0:y,ix,y};});
   return out;}
-function smallMap(){const M={};const sc=byRole('zatsumu')[0];if(sc)M.sec=sc;const c=chief();if(c)M.chief=c;const T=S.staff.filter(x=>x!==sc&&x!==c&&!['quit','retired','dead','senmu'].includes(x.role)).sort((a,b)=>(a.role==='vice'?0:a.role==='tantou'?1:2)-(b.role==='vice'?0:b.role==='tantou'?1:2)||a.id-b.id);SMALL_T.forEach((id,i)=>{if(T[i])M[id]=T[i];});return M;}
+function smallMap(){const M={};const sc=byRole('zatsumu')[0];if(sc)M.sec=sc;const c=chief();if(c)M.chief=c;const T=S.staff.filter(x=>x!==sc&&x!==c&&!['quit','retired','dead','senmu'].includes(x.role)).sort((a,b)=>(a.role==='vice'?0:a.role==='tantou'?1:2)-(b.role==='vice'?0:b.role==='tantou'?1:2)||a.id-b.id);/* ver.626：編集長や秘書がいないときは、あふれた人がその机に座る（空き机があるのに立ちっぱなし、をなくす） */const nSt=(S.room||6)<=6?3:6;if(!M.chief&&T.length>nSt)M.chief=T.splice(nSt,1)[0];if(!M.sec&&T.length>nSt)M.sec=T.splice(nSt,1)[0];SMALL_T.forEach((id,i)=>{if(T[i])M[id]=T[i];});return M;}
 function propsSmall(){return propsUnei().filter(p=>!(p.prop==='hang'&&/部$/.test((p.pa||{}).t||''))&&!(p.prop==='plant'&&p.X0===70&&p.Y0===760));}
 const SIDE_DX=26;// 右の島の椅子が机にめりこまないよう、外へずらす
 function sideSit(o){return o.side==='right'?[o.ix-14,o.y+79.5]:[o.ix+121+SIDE_DX,o.y+60];}
