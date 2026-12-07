@@ -669,7 +669,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='628';
+const GAME_VER='631';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -786,8 +786,8 @@ function rollLuck(m){const T=LUCK_TBL[luckWidth(m)];let r=R()*T.reduce((a,b)=>a+
   if((k==='A'||k==='S')&&R()<0.75)k='B';else if(k==='S'&&R()<0.8)k='A';return k;}
 function luckExp(m){const T=LUCK_TBL[luckWidth(m)];const tot=T.reduce((a,b)=>a+b[1],0);return T.reduce((a,[k,w])=>a+LUCK_PT[k]*w/tot,0)*0.85;}
 /* ver.462：VS戦では、毎月の調子（1〜10）のブレを除いた「ふだんの面白さ」で比べる */
-function funStable(m){return Math.round(Math.min(100,funOf(m)-(m.flow||5)+5.5));}
-function funOf(m){const ab=abil5(m).reduce((a,v)=>a+RANK_PT[rank(v)],0);const fl=m.flow||5;const has=(m.status==='serial'||m.status==='queue'||m.status==='rest')&&m.wl;const lk=has?LUCK_PT[m.wl]:luckExp(m);
+/* ver.629：面白さは毎月ブレない一定の数字。VS戦も同じ数字 */function funStable(m){return funOf(m);}
+function funOf(m){const ab=abil5(m).reduce((a,v)=>a+RANK_PT[rank(v)],0);const fl=5.5;/* ver.629：毎月の調子のブレはなし */const has=(m.status==='serial'||m.status==='queue'||m.status==='rest')&&m.wl;const lk=has?LUCK_PT[m.wl]:luckExp(m);
   return Math.round(Math.min(100,fl+ab+Math.min(40,lk+edB(m)*0.6)));}
 function score(m){
   let s=funOf(m);
@@ -819,8 +819,8 @@ function roomMonth(bk){shinWaitTick();if(S.choreAdin&&bk){bk.adin=(bk.adin||0)+S
   const sc=byRole('zatsumu').find(x=>!x.hidden);const who=sc?'秘書・'+sc.name:'社長のひとりごと';const sold=(S.lastResult&&S.lastResult.sold)||0;const free=roomFree();
   /* 引っ越しの話：部屋がいっぱいで、部数もそこそこ伸びたとき */
   /* ver.628：話を聞きのがしても、3か月ごとに秘書がもう一度言う */
-  if(S.mag.launched&&S.moveOK===S.room&&S.turns-(S.moveRemT||0)>=3){S.moveRemT=S.turns;(S.popups=S.popups||[]).push({news:'deal',t:(sc?sc.name+'「':'「')+'社長、引っ越しの件、どうしましょう？もっと広い'+(ROOMG[G.next]?ROOMG[G.next].nm:'ところ')+'なら、人も増やせます」（「☎ 電話」から引っ越せる）'});return;}
-  if(S.mag.launched&&sold>=G.sold&&S.moveOK!==S.room){S.moveOK=S.room;S.moveRemT=S.turns;const nx=G.next;(S.popups=S.popups||[]).push({news:'deal',t:(sc?sc.name+'「':'「')+'社長、'+(free<=0?'この部屋はもういっぱいです。部数も':'部数が')+Math.round(sold/1000)/10+'万部まで来ましたし、'+(nx===24?'となりの部屋も借りて、2部屋にしませんか？':'もう少し広いところに移りませんか？')+'」（「☎ 電話」から引っ越せる）'});return;}
+  if(S.mag.launched&&S.moveOK===S.room&&S.turns-(S.moveRemT||0)>=3){S.moveRemT=S.turns;(S.popups=S.popups||[]).push({rid:'st',news:'story',who:'nar',t:'🏠 引っ越しの話<br>'+(sc?sc.name+'「':'「')+'社長、引っ越しの件、どうしましょう？もっと広い'+(ROOMG[G.next]?ROOMG[G.next].nm:'ところ')+'なら、人も増やせます」（「建築」から引っ越せる）'});return;}
+  if(S.mag.launched&&sold>=G.sold&&S.moveOK!==S.room){S.moveOK=S.room;S.moveRemT=S.turns;const nx=G.next;(S.popups=S.popups||[]).push({rid:'st',news:'story',who:'nar',t:'🏠 引っ越しの話<br>'+(sc?sc.name+'「':'「')+'社長、'+(free<=0?'この部屋はもういっぱいです。部数も':'部数が')+Math.round(sold/1000)/10+'万部まで来ましたし、'+(nx===24?'となりの部屋も借りて、2部屋にしませんか？':'もう少し広いところに移りませんか？')+'」（「建築」から引っ越せる）'});return;}
   /* 社員を増やす話：再出発から1年たって、部屋に空きがあるとき（半年に1回まで） */
   if(S.mag.launched&&free>0&&S.turns-(S.oustT||0)>=12&&S.turns-(S.hireAdvT||-99)>=6&&R()<0.5){S.hireAdvT=S.turns;S.pendingEvents.push({dept:'社長室',who,t:'社長、そろそろ社員をもう一人増やしてはどうでしょう。赤字は赤字ですが、'+(byRole('tantou').some(t=>loadOf(t)>=3)?'担当が手いっぱいで、先生を育てる余裕がありません。':'机がひとつ空いたままです。')+'（いま'+headCount()+' / '+(S.room||6)+'人）'});}}
 /* ===== ver.615：朝礼。部署がないあいだ（小さな事務所）は、社長が毎朝、一人ひとりに今日の仕事を割り振る ===== */
@@ -5512,7 +5512,7 @@ function endTurn(){
     const ds=distTick(rate,sold);
     if(eg&&ds>0)for(const x of eg.all)x.eigyo=Math.min(x.pot,x.eigyo+0.15);
     // 人気投票
-    const ranked=[...prev.list].sort((a,b)=>b.p-a.p);const prevRank=S.lastRank||[];S.lastRank=ranked.map(it=>it.id);
+    const ranked=[...prev.list].sort((a,b)=>(b.pr??b.p)-(a.pr??a.p));const prevRank=S.lastRank||[];S.lastRank=ranked.map(it=>it.id);S.lastRankInfo={};for(const it of ranked)S.lastRankInfo[it.id]={f:it.f,ep:it.ep,why:it.why,p:it.p};
      /* ver.521：ライバルどうしで、アンケートの順位が入れかわったら */
      try{const done=new Set();for(const id of S.lastRank){const a=S.manga.find(x=>x.id===id);const b=rivalOf(a);if(!b||done.has(a.id))continue;done.add(a.id);done.add(b.id);
        const na=S.lastRank.indexOf(a.id),nb=S.lastRank.indexOf(b.id),pa=prevRank.indexOf(a.id),pb=prevRank.indexOf(b.id);if(nb<0||pa<0||pb<0)continue;
@@ -5538,11 +5538,10 @@ function endTurn(){
     const stockAll=S.manga.filter(m=>m.status==='stock');
     for(const m of list){
       if(m.arc==null){m.arc=0;m.arcT=0;}mTraits(m);m.flow=ri(1,10);if(!m.wl)m.wl=rollLuck(m);if(R()<0.13){const o=m.arcT;m.arcT=m.manne?ri(-18,10):m.enjuku?ri(-10,14):ri(-14,14);if(tierOf(m)>=5||m.isKanban)m.arcT=Math.max(m.arcT,-9);/* 大物・大御所は、急には崩れない */if(m.months>2&&S.pendingEvents){if(m.arcT-o>=14)S.pendingEvents.push({dept:'編集部',who:'担当',t:'「'+m.title+'」、新章に入ってアンケートが急に伸びてきました！'});else if(o-m.arcT>=14)S.pendingEvents.push({dept:'編集部',who:'担当',t:'「'+m.title+'」、どうもマンネリ気味で……アンケートが落ちてきています。',warn:true});}}m.arc+=(m.arcT-m.arc)*0.45;
-    const stab=(m.topStreak||0)>=3||tierOf(m)>=5||m.isKanban;/* ver.491：面白さがちゃんとアンケートに出る（流行りや雑誌の色の影響は半分に） */const sc0=(funOf(m)+score(m))/2;let p=sc0*0.7+(m.pop||sc0)*0.3+m.arc+(S.kenshoNext?ri(-2,2):m.enjuku?ri(-3,3):m.wave&&!stab?ri(-10,10):stab?ri(-3,3):ri(-6,6));
-      /* 固定ファン：名前の売れた先生には、毎号かならず票を入れる読者がいる（ver.454） */p+=Math.min(9,Math.log10(1+(m.fame||0))*2.6);
-      /* 人気は、いきなりは落ちない：前の号から下がるのは12点まで */if(m.pop>0&&(m.months||0)>=3)p=Math.max(p,m.pop-12);
-      if(m.id===S.colorPick)p+=8;
-      if(m.teko&&m.teko.left>0){p+=m.teko.amt;if(!m.teko.told){m.teko.told=1;S.pendingEvents.push({dept:'編集部',who:'担当'+(staffById(m.tantou)?'・'+staffById(m.tantou).name:''),t:m.teko.amt>0?'「'+m.title+'」の'+m.teko.nm+'が大当たり！読者アンケートが急上昇です！':'「'+m.title+'」の'+m.teko.nm+'、空回りでした……'+(m.teko.stretch?'読者に「引きのばし」と言われています。':''),warn:m.teko.amt<0});}m.teko.left--;}
+    /* ver.630：アンケート（掲載順）は「今月の回の面白さ」＝作品の面白さ＋今月の出来（ふだん−3〜＋3、巻頭カラー＋4、新章・マンネリ±4まで、企画±5まで）。同点なら名前の売れた先生が上 */const f0=funOf(m);let p=f0+Math.min(0.9,Math.log10(1+(m.fame||0))*0.2);let ep=ri(-3,3);const why=[];if(m.id===S.colorPick){ep+=4;why.push('巻頭カラー');}{const ac=clamp(Math.round((m.arc||0)/3),-4,4);ep+=ac;if(ac>=2)why.push('新章で盛り上がり');else if(ac<=-2)why.push('マンネリ気味');}
+      
+      
+      if(m.teko&&m.teko.left>0){{const ta=clamp(Math.round((m.teko.amt||0)/2),-5,5);ep+=ta;if(ta)why.push(ta>0?(m.teko.nm||'企画')+'が当たり':(m.teko.nm||'企画')+'が空回り');}if(!m.teko.told){m.teko.told=1;S.pendingEvents.push({dept:'編集部',who:'担当'+(staffById(m.tantou)?'・'+staffById(m.tantou).name:''),t:m.teko.amt>0?'「'+m.title+'」の'+m.teko.nm+'が大当たり！読者アンケートが急上昇です！':'「'+m.title+'」の'+m.teko.nm+'、空回りでした……'+(m.teko.stretch?'読者に「引きのばし」と言われています。':''),warn:m.teko.amt<0});}m.teko.left--;}
       /* 同人出身は、締め切りに慣れるまでの最初の1年だけ落としやすい *//* 長期休載（体調）：めったにないが、年配・遅筆の先生ほど起きやすい */if(m.months>=3&&!m.senpai&&R()<0.003*((m.age||30)>=45?2:1)*(m.tags.includes('遅筆')?1.5:1)){const rk=(m.rkh||[]).slice(-1)[0]||99;m.status='rest';m.restLeft=ri(3,8);m.restTop=rk<=6;const t=staffById(m.tantou);S.pendingEvents.push({dept:'編集部',who:'担当'+(t?'・'+t.name:''),t:m.name+'先生が体調をくずされました。「'+m.title+'」は、しばらく休載です（'+m.restLeft+'か月ほど）。'+(m.restTop?'人気作なので、治ったら優先して連載に戻します。':'……人気が今ひとつなので、戻る場所があるかどうか。'),warn:true});continue;}
       const tL=staffById(m.tantou);let late=(m.colT===S.turns?0.25:1)*((!tL||tL.hidden?0.02:loadOf(tL)>=5?0.015:loadOf(tL)>=3?0.005:0)+(m.danger?0.15*m.danger:0)+(m.tags.includes('遅筆')?(m.lateFix?0.02:0.04):0.005)+(m.tags.includes('同人出身')&&(m.months||0)<12?0.02:0)+(m.tags.includes('元看板')?0.03:0))*1;if((S._lateN||0)>=2)late=0;/* 1か月に落ちるのは2本まで（副編集長が必死にかき集める） */if(m.prepLeft>0){late=0;m.prepLeft--;}if(m.assisted)late*=0.5;if(m.enjuku)late*=0.3;
       let note='';
@@ -5556,7 +5555,7 @@ function endTurn(){
         if(m.late>=3){m.fired=true;}
         S.bubbles.push({kind:'late',tantou:m.tantou});
       }
-      const pv=clamp(Math.round(p),1,120);m.vsum=(m.vsum||0)+pv;items.push({id:m.id,title:m.title,name:m.name,p:pv});
+      if(note!=='休載'){p+=ep;}else{ep=0;why.length=0;why.push('休載');}if(!why.length)why.push(ep>=3?'神回':ep>=1?'いい回':ep<=-3?'つなぎ回':ep<=-1?'ちょっと地味な回':'いつもどおり');m.ep=ep;const pv=clamp(Math.round(p),1,120);m.vsum=(m.vsum||0)+pv;items.push({id:m.id,title:m.title,name:m.name,p:pv,pr:p,f:f0,ep,why:why.join('・')});
       // 原稿料
       {const g=pageFee(m)*PAGES*(note==='休載'?0:1)*mCut(m);out+=g;bk.genko+=g;}
     }
@@ -6887,7 +6886,7 @@ function mangaCard0(m,extra,more){
   const gen=m.title&&(ser||m.status==='queue')?m.genre:gtxt(m);
   const chips=(cutRisk(m)?'<span class="chip" style="background:#c8302a;color:#fff">⚠ 打ち切り圏</span> ':'')+tierChip(m)+(!mk&&m.status!=='pending'?(m.exclusive?'<span class="chip" style="background:var(--blue)">専属</span> ':'<span class="chip" style="background:#3e7d4f">フリー</span> '):'')+'<span class="chip" style="background:#5a5046;color:#fffdf6">'+esc(gen)+'</span> '+(m.daiKanban?'<span class="chip" style="background:#ffd040;color:#2a2220;font-weight:900">👑大看板</span> ':m.isKanban?'<span class="chip">看板</span> ':'');
   const main=[];if(m.lv!=null&&!mk)main.push('Lv.'+m.lv);if(!mk)main.push(t?'担当：'+esc(t.name):'<b style="color:var(--red)">担当なし</b>');
-  if(ser||m.status==='rest')main.push('<b style="color:#f0b8f0">面白さ '+funOf(m)+'</b>');else if(stk)main.push('面白さ 約'+funOf(m));
+  {const fv=funOf(m),fw=funWord(fv);if(ser||m.status==='rest')main.push('<b style="font-size:21px;color:'+fw[1]+'">面白さ '+fv+'</b><span style="font-size:16px;color:'+fw[1]+'">（'+fw[0]+'）</span>');else if(stk)main.push('<b style="font-size:19px;color:'+fw[1]+'">面白さ 約'+fv+'</b>');}
   let h='<div class="card"><div class="line"><b style="font-size:22px;letter-spacing:1px">'+esc(m.name)+'<span style="font-size:16px;font-weight:normal"> 先生</span></b><span class="s">'+chips+'</span></div>'
     +(m.title?'<div class="t" style="font-size:17px;margin:2px 0">📖 「<b>'+esc(m.title)+'</b>」</div>':'')
     +(main.length?'<div class="t" style="font-size:16px">'+main.map(x=>'<span style="white-space:nowrap">'+x+'</span>').join('　')+'</div>':'')
@@ -6912,7 +6911,8 @@ function sheetManga(){
     /* 今月のアンケート順位（先月とくらべて↑↓） */
     {const rk=(S.lastRank||[]).map(id=>S.manga.find(x=>x.id===id)).filter(m=>m&&m.rkh&&m.rkh.length);
      if(rk.length){h+='<div class="card"><div class="who">今月のアンケート順位</div>'+rk.map(m=>{const n=(S.lastRank||[]).indexOf(m.id)+1,pv=m.rkh.length>1?m.rkh[m.rkh.length-2]:null,d=pv==null?'<span class="s">（初）</span>':pv>n?'<span style="color:#7ad08a">↑'+(pv-n)+'</span>':pv<n?'<span style="color:var(--red)">↓'+(n-pv)+'</span>':'<span class="s">→</span>';
-       return '<div class="line" style="font-size:18px"><span><b>'+n+'位</b>　「'+esc(m.title||'')+'」'+(m.status!=='serial'?'<span class="s">（終了）</span>':'')+'</span><span>'+d+'</span></div>';}).join('')+'</div>';}}
+       const I=(S.lastRankInfo||{})[m.id];const ep=I&&I.ep!=null?I.ep:null;const sg=ep==null?'':(ep>0?'<span style="color:#7ad08a">＋'+ep+'</span>':ep<0?'<span style="color:var(--red)">−'+(-ep)+'</span>':'±0');
+       return '<div class="line" style="font-size:18px;align-items:flex-start"><span><b>'+n+'位</b>　「'+esc(m.title||'')+'」'+(m.status!=='serial'?'<span class="s">（終了）</span>':'')+(I&&I.f!=null?'<br><span style="font-size:16px">今月の回 <b style="font-size:19px;color:'+funWord(I.f+(ep||0))[1]+'">'+(I.f+(ep||0))+'</b>（面白さ '+I.f+' '+sg+'　'+esc(I.why||'')+'）</span>':'')+'</span><span>'+d+'</span></div>';}).join('')+'<div class="s" style="font-size:15px;margin-top:4px">順位は「今月の回」の面白さで決まる。巻頭カラーは＋4。</div></div>';}}
     h+='<div class="card"><div class="t">連載 '+list.length+' / '+S.mag.cap+'本</div></div>';
     if(!list.length)h+='<div class="card"><div class="s">創刊するとここに連載が並ぶ。</div></div>';
     list.forEach(m=>h+=mangaCard(m,editBlock(m)));
@@ -8074,11 +8074,11 @@ function actRest(a,arg,b){
     case 'choreset':{const [id,c]=arg.split('|');S.chore=S.chore||{};S.chore[id]=c;S.choreSel=null;S.choreCat=null;save();drawSheet();break;}
     case 'danger':{const [id,w]=arg.split(':');dangerGo(+id,w);(S.popups||[]).shift();save();render();showPop();break;}
     case 'moveroom':{if(!S.small||S.moveOK!==S.room)break;const G=ROOMG[S.room];const c=G.cost*1e4*landF();if(S.money<c){toast('お金が足りません');break;}S.money-=c;S.feeAcc=(S.feeAcc||0)+c;S.moveOK=0;
-      if(G.next===24){S.small=false;S.view='henshu';say('社長','となりの部屋も借りた。今日から編集部と運営部、2部屋だ。');(S.popups=S.popups||[]).push({news:'deal',t:'事務所が2部屋になった！編集部と運営部に分かれて、営業部・宣伝部・経理部もつくれる。'});}
-      else{S.room=G.next;const N=ROOMG[S.room];say('社長',N.place+'の'+N.nm+'に引っ越した。机が増えて、部屋が広い！');(S.popups=S.popups||[]).push({news:'deal',t:N.place+'の'+N.nm+'に引っ越した！あと'+roomFree()+'人、雇えるようになった。'});}
+      if(G.next===24){S.small=false;S.view='henshu';say('社長','となりの部屋も借りた。今日から編集部と運営部、2部屋だ。');(S.popups=S.popups||[]).push({rid:'st',news:'story',who:'nar',t:'🏠 '+'事務所が2部屋になった！編集部と運営部に分かれて、営業部・宣伝部・経理部もつくれる。'});}
+      else{S.room=G.next;const N=ROOMG[S.room];say('社長',N.place+'の'+N.nm+'に引っ越した。机が増えて、部屋が広い！');(S.popups=S.popups||[]).push({rid:'st',news:'story',who:'nar',t:'🏠 '+N.place+'の'+N.nm+'に引っ越した！あと'+roomFree()+'人、雇えるようになった。'});}
       save();drawSheet();render();break;}
     case 'bigroom':{if(!S.small)break;const c=6e6*landF();if(S.money<c){toast('お金が足りません');break;}S.money-=c;S.feeAcc=(S.feeAcc||0)+c;S.small=false;S.view='henshu';
-      say('社長','となりの部屋を借りた。今日からここが編集部だ。');(S.popups=S.popups||[]).push({news:'deal',t:'編集部の部屋ができた！担当や副編集長の机を置ける。もとの部屋は運営部になって、営業部・宣伝部・経理部をつくれる。'});save();drawSheet();render();break;}
+      say('社長','となりの部屋を借りた。今日からここが編集部だ。');(S.popups=S.popups||[]).push({rid:'st',news:'story',who:'nar',t:'🏠 '+'編集部の部屋ができた！担当や副編集長の机を置ける。もとの部屋は運営部になって、営業部・宣伝部・経理部をつくれる。'});save();drawSheet();render();break;}
     case 'buyseat':{if(!S.seat||!SEAT_INFO[arg]||seatNeed(arg))break;const [nm,man]=SEAT_INFO[arg];const c=man*1e4*eraF();if(S.money<c){toast('お金が足りません');break;}if((S.seat[arg]||0)>=(S.small&&arg==='tantou'?4:capOf0(arg)))break;S.money-=c;S.feeAcc=(S.feeAcc||0)+c;S.seat[arg]=(S.seat[arg]||0)+1;
       const big={eibu:'営業部ができた！書店まわりを任せられる人を雇おう。',senbu:'宣伝部ができた！',keibu:'経理部ができた！',vice:'副編集長の席ができた。'}[arg];say('社長',nm+'を買った。'+(big||'これで1人、雇える。'));if(big)(S.popups=S.popups||[]).push({news:'deal',t:big});save();drawSheet();render();break;}
     case 'buyfac':{const f=FAC.find(x=>x[0]===arg);const cost=f[2]*1e4*eraF();if(f&&!hasF(arg)&&S.money>=cost){S.money-=cost;S.feeAcc=(S.feeAcc||0)+cost;S.fac=S.fac||{};S.fac[arg]=true;say('社長',f[1]+'を導入した。'+f[3]+'。');save();drawSheet();render();toast(f[1]+'を導入しました');}break;}
