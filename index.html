@@ -293,7 +293,7 @@ function seatNeed(r){if(S.small&&r!=='tantou')return '事務所が狭い。編�
 /* ver.589：編集長がいないうちは、社長が編集長を兼ねる */
 function chiefLbl(){const c=chief();return c?'編集長・'+c.name:'社長（編集長兼任）';}
 /* ver.589：再出発の事務所は「6人部屋 → 9人部屋 → 12人部屋 → 2部屋」と引っ越して大きくなる。社長もひとりに数える */
-const ROOMG={6:{excl:6,nm:'6人部屋',ok:['chief','tantou','zatsumu','kenshu'],next:9,sold:8000,cost:300,rent:15,place:'駅裏の雑居ビル3階'},9:{excl:8,nm:'9人部屋',ok:['chief','vice','tantou','zatsumu','kenshu'],next:12,sold:20000,cost:600,rent:28,place:'商店街のビル2階'},12:{excl:10,nm:'12人部屋',ok:null,next:24,sold:50000,cost:1000,rent:45,place:'大通りのオフィスビル'}};
+const ROOMG={6:{excl:6,nm:'6人部屋',ok:['tantou','zatsumu','kenshu'],next:9,sold:8000,cost:300,rent:15,place:'駅裏の雑居ビル3階'},9:{excl:8,nm:'9人部屋',ok:['chief','tantou','zatsumu','kenshu','keiri'],next:12,sold:20000,cost:600,rent:28,place:'商店街のビル2階'},12:{excl:10,nm:'12人部屋',ok:['chief','vice','tantou','zatsumu','kenshu','keiri','eigyo','senden','souko'],next:24,sold:50000,cost:1000,rent:45,place:'大通りのオフィスビル'}};
 function headCount(){return 1+S.staff.filter(x=>!['quit','retired','dead'].includes(x.role)).length;}
 function roomFree(){return S.small?Math.max(0,(S.room||6)-headCount()):99;}
 /* ver.624：小さい会社では、もう席に座っている人の配置換えは自由（人数は増えない）。部屋で置けない役職と、編集長2人目だけだめ */
@@ -644,7 +644,7 @@ function raiseF(m){return 1+0.2*((m&&m.raise)||0);}
 /* ver.581：専属の人数に上限。連載枠＋3人まで。だれを抱えるかで迷わせる */
 const EXCL_ST=['serial','stock','queue','rest'];
 function exclCount(){return S.manga.filter(m=>m.exclusive&&EXCL_ST.includes(m.status)).length;}
-function exclCap(){if(S&&S.small){const G=ROOMG[S.room||6];if(G&&G.excl)return G.excl;}return ((S.mag&&S.mag.cap)||9)+3;}
+function exclCap(){return ((S.mag&&S.mag.cap)||9)+3;}
 function exclFull(){return exclCount()>=exclCap();}
 function exclFullMsg(){return '専属の枠がいっぱい（'+exclCount()+'/'+exclCap()+'人）。だれかを手放すか、連載枠がふえるのを待とう';}
 function exclFullBtn(){return '<button class="btn" disabled>専属の枠がいっぱい（'+exclCount()+'/'+exclCap()+'人）</button>';}
@@ -669,7 +669,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='633';
+const GAME_VER='636';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -4731,15 +4731,15 @@ function phoneHot(){try{if(!S||!S.mag)return false;if(S.small&&moveReady())retur
 
 /* ver.633：会社の成長の階段（不動産屋）。先の段も中身は見えて、目標になる */
 const GROW=[
-  {k:6,nm:'木造アパートの一室',ppl:6,say:'社長・秘書・担当で、肩を寄せあって切り盛りする。連載会議は社長の独断。',lock:'再出発のはじまり'},
-  {k:9,nm:'商店街のビル2階（9人部屋）',ppl:9,say:'社長の席がひとつ独立する。副編集長を置ける。打ち合わせ用の小さなテーブルも。'},
-  {k:12,nm:'大通りのオフィスビル（12人部屋）',ppl:12,say:'応接室ができる。編集長・部長がそろえば、連載会議をみんなで開ける。どの役職でも置ける。'},
-  {k:24,nm:'2部屋（編集部と運営部）',ppl:24,say:'となりの部屋も借りて、豪華に2部屋。営業部・宣伝部・経理部をつくれて、数字がぜんぶ見えるようになる。'},
+  {k:6,nm:'木造アパートの一室',ppl:6,say:'置ける役職：担当・秘書。編集長はまだいない（社長が兼ねる）。数字は、朝礼で割り振った仕事の分しか分からない。連載会議は社長の独断。',lock:'再出発のはじまり'},
+  {k:9,nm:'商店街のビル2階（9人部屋）',ppl:9,say:'新しく置ける：<b>編集長・経理</b>。経理が毎月帳簿をつけるから、売上と赤字がいつでも分かる。社長の席がひとつ独立して、打ち合わせ用の小さなテーブルも。'},
+  {k:12,nm:'大通りのオフィスビル（12人部屋）',ppl:12,say:'新しく置ける：<b>副編集長・営業・宣伝</b>。書店の数や返本、知名度も分かるようになる。応接室ができて、連載会議をみんなで開ける。'},
+  {k:24,nm:'2部屋（編集部と運営部）',ppl:24,say:'となりの部屋も借りて、豪華に2部屋。新しく置ける：<b>営業部長・宣伝部長・経理部長</b>。部署ができて、役職も数字も、ぜんぶそろう。'},
   {k:'hq',nm:'自社ビル',say:'土地を買って、自社ビルを建てる。新しい雑誌を2つ出せる（三誌体制）。ここからは、面白い作品で読者の期待にこたえる戦い。'}];
 function growCard(){if(!S||!S.ousted)return '';
   const cur=S.small?(S.room||6):(S.hq||S.hqBuild||S.land)?'hq':24;const order=GROW.map(g=>g.k);const ci=order.indexOf(cur);
   const sold=(S.lastResult&&S.lastResult.sold)||0;const known=acctKnown();
-  let h='<div class="card" style="border-color:#ffd970"><div class="who" style="font-size:20px">🏢 会社の成長</div><div class="s" style="font-size:16px">前の号が売れるほど、広いところへ移れる。広くなると、人も専属の先生も増やせる。</div></div>';
+  let h='<div class="card" style="border-color:#ffd970"><div class="who" style="font-size:20px">🏢 会社の成長</div><div class="s" style="font-size:16px">前の号が売れるほど、広いところへ移れる。広くなると、人を増やせる。</div></div>';
   GROW.forEach((g,i)=>{const done=i<ci,here=i===ci,next=i===ci+1;const R0=typeof g.k==='number'?ROOMG[g.k]:null;const prev=i>0&&typeof GROW[i-1].k==='number'?ROOMG[GROW[i-1].k]:null;
     const need=prev?prev.sold:0;const ready=next&&S.small&&moveReady();
     const mark=done?'✅':here?'📍':ready?'🔓':'🔒';const col=done?'var(--sub)':here?'#ffd970':ready?'var(--green)':'#c8c0b0';
@@ -4748,7 +4748,7 @@ function growCard(){if(!S||!S.ousted)return '';
       +'<div class="s" style="font-size:16px;margin:4px 0">'+g.say+'</div>';
     if(typeof g.k==='number'){const ex=R0&&R0.excl?R0.excl:((S.mag&&S.mag.cap)||9)+3;
       h+='<div class="line" style="font-size:17px"><span>雇える人数</span><b>'+(g.k===24?'部署ごとに増やせる':'社長ふくめ '+g.ppl+'人')+'</b></div>'
-       +'<div class="line" style="font-size:17px"><span>専属の先生</span><b>'+ex+'人まで</b></div>';
+       +'';
       if(i>0)h+='<div class="line" style="font-size:17px"><span>条件</span><b>前の号が '+need.toLocaleString()+'部以上</b></div>';
       if(prev&&!done&&!here)h+='<div class="line" style="font-size:17px"><span>引っ越し費用</span><b>'+yen(prev.cost*1e4*landF())+'</b></div>';
       if(R0&&!done)h+='<div class="line" style="font-size:17px"><span>家賃</span><b>月'+yen(Math.round(R0.rent*1e4*eraF()/1000)*1000)+'</b></div>';
