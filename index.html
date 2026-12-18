@@ -299,7 +299,9 @@ function headCount(){return 1+S.staff.filter(x=>!['quit','retired','dead'].inclu
 function roomFree(){return S.small?Math.max(0,(S.room||6)-headCount()):99;}
 /* ver.624：小さい会社では、もう席に座っている人の配置換えは自由（人数は増えない）。部屋で置けない役職と、編集長2人目だけだめ */
 function roleFull(r,st){if(S&&S.small&&st&&S.staff.includes(st)&&!['quit','retired','dead'].includes(st.role)){const G=ROOMG[S.room||6];if(G.ok&&!G.ok.includes(r))return true;if(r==='chief')return byRole('chief').length>=1;return false;}return byRole(r).length>=capOf(r);}
-function capOf(r){if(S&&S.small){const G=ROOMG[S.room||6];const now=byRole(r).length;if(G.ok&&!G.ok.includes(r))return now;if(r==='chief')return 1;return now+roomFree();}
+/* ver.666：秘書は会社に欠かせない。秘書がいないときは、部屋がいっぱいでも秘書を1人だけ雇える（秘書の机は別にある） */
+function secSeat(){return !!(S&&S.small&&byRole('zatsumu').length===0);}
+function capOf(r){if(S&&S.small){const G=ROOMG[S.room||6];const now=byRole(r).length;if(r==='zatsumu'&&now===0)return 1;if(G.ok&&!G.ok.includes(r))return now;if(r==='chief')return 1;return now+roomFree();}
   const c0=capOf0(r);if(S&&S.seat&&S.seat[r]!=null)return Math.min(c0,S.seat[r]);return c0;}
 function roomNote(){if(!S.small)return '';const f=roomFree();return '<div class="card"><div class="t" style="font-size:17px">事務所：'+ROOMG[S.room||6].nm+'（いま '+headCount()+' / '+(S.room||6)+'人・社長もふくむ）'+(f?'。あと'+f+'人雇える':'。<b style="color:#ff8a78">この部屋はもういっぱい</b>')+'</div></div>';}
 function capOf0(r){if(S&&S.desks){if(r==='tantou')return Math.min(S.lux?18:CAP.tantou,deskCount('t'));/* 叔父の広い編集部は、担当18席 */if(r==='vice')return Math.min(2,deskCount('v'));if(DESKS_OF[r])return DESKS_OF[r].filter(hasDesk).length;}return (r==='senden'||r==='keiri')&&S&&S.rooms&&S.rooms.gyomu?3:CAP[r];}
@@ -701,7 +703,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='665';
+const GAME_VER='666';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -6121,6 +6123,7 @@ function endTurn(){
   try{bankruptTick();}catch(e){console.error(e);}
   try{renrakuTick();}catch(e){console.error(e);}
   try{nkTick();}catch(e){console.error(e);}
+  try{if(S.small&&S.mag){if(!byRole('zatsumu').length){if(!S.secGoneNote){S.secGoneNote=1;S.pendingEvents.push({who:'人事',t:'秘書の席が空いています。「採用」から新しい秘書を雇えます（部屋がいっぱいでも、秘書だけは雇えます）。社員の画面から、今いる人を秘書にすることもできます。',warn:true});}}else S.secGoneNote=0;}}catch(e){}
   try{callTick();tiredTick();baitoTick();}catch(e){console.error(e);}
   if(S.contest){
     const C=S.contest;C.left--;
@@ -6713,7 +6716,7 @@ function staffOrigin(s){const lead=['chief','vice','eibu','senbu','keibu'].inclu
 function hire(id,role){
   const c=S.cands.find(x=>x.id===id);if(!c)return;
   if(S.flags.phone<3)return toast('電話がないので連絡できません。「建築」から電話線を引こう');
-  if(S.small&&roomFree()<=0)return toast('この部屋はもういっぱいです（'+(S.room||6)+'人）');
+  if(S.small&&roomFree()<=0&&!(role==='zatsumu'&&secSeat()))return toast('この部屋はもういっぱいです（'+(S.room||6)+'人）');
   if(byRole(role).length>=capOf(role))return toast(S.small?(ROLES[role]||'その役')+'は、この部屋にはまだ置けません':ROLES[role]+'の席がいっぱいです');
   c.role=role;c.joinY=S.y;if(!c.exp)c.ki=S.y-(START_Y-1);if(S.y===START_Y&&S.m<=2)c.founder=true;else if(!S.mag.launched)c.launchMem=true;assignTeam(c);S.staff.push(c);S.cands=S.cands.filter(x=>x!==c);
   if(S.clock&&S.clock.t<0.6){c.arrTmp={k:dayKey(),t:S.clock.t+0.04};c.hello=1;}
