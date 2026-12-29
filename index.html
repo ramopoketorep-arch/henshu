@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (max-width:400px){#onav .clk .ph{display:none}#onav .spd button{min-width:36px}#onav button{padding:2px 7px}}
 .sh-head .jq{margin-left:auto;margin-right:8px;width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--accent);background:transparent;color:var(--accent);font-family:var(--f-dot);font-size:22px;padding:0;line-height:1}
 .jt{width:100%;text-align:left;font-size:19px;min-height:50px;display:flex;justify-content:space-between;align-items:center;gap:8px}.jx{font-size:18px;line-height:1.75;padding:10px 4px 4px}
-.box.mlv{background:#000!important;border:4px double #fff!important;border-radius:10px;color:#fff!important;max-width:440px}.mlv .ml{font-family:var(--f-dot);font-size:20px;line-height:1.55;padding-left:1.2em;text-indent:-1.2em;margin:7px 0;animation:mlin 1ms steps(1) both}.mlv .ml.up{color:#ffd970}.mlv.fin .ml{animation:none}.mlv .mlb{min-height:216px}@keyframes mlin{from{opacity:0}to{opacity:1}}
+.box.mlv{background:#000!important;border:4px double #fff!important;border-radius:10px;color:#fff!important;max-width:440px}.mlv .ml{font-family:var(--f-dot);font-size:20px;line-height:1.55;padding-left:1.2em;text-indent:-1.2em;margin:7px 0}.mlv .mc{visibility:hidden}.mlv .mc.on{visibility:visible}.mlv .mlb::after{content:'▼';display:block;text-align:center;font-size:16px;visibility:hidden}.mlv.fin .mlb::after{visibility:visible;animation:mlbl 1s steps(2,jump-none) infinite}@keyframes mlbl{from{opacity:1}to{opacity:0}}.mlv .ml.up{color:#ffd970}.mlv .mlb{min-height:216px}
 .mlv .btn{font-size:18px}.box.mlv .row{background:#000!important;box-shadow:none!important}.box.mlv .row::before{display:none}
 #jpop summary{font-family:var(--f-dot);font-size:20px;color:#ffd970;padding:10px 0;cursor:pointer;border-top:1px solid #4a4032}#jpop details:first-child summary{border-top:0}
 #office{display:block;width:100%;aspect-ratio:200/160;image-rendering:pixelated;background:#cdb68c;max-width:100%}
@@ -725,7 +725,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='688';
+const GAME_VER='689';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -2965,7 +2965,7 @@ function bgmWant(){if(typeof OP!=='undefined'&&OP&&OP.re)return null;if(sheet===
   if(S&&S.prologue&&!S.ousted){/* 桐生の乱（会議室へ）が来たら、音を止める */if((S.popups||[]).some(p=>p.news==='oust'))return null;/* チュートリアルが終わるまでは静かに */if(!S.guideDone)return null;return 'pro';}
   return 'main';}
 let BGM_HOLD=false;
-function musicSync(){try{if(!musicOn||opMusic.au||BGM_HOLD)return;const a=$('bgm');if(!a)return;BGM_MAIN=BGM_MAIN||a.getAttribute('src');const w=bgmWant();if(!w){if(!a.paused){a.pause();a.dataset.k='none';}return;}
+function musicSync(){try{if(!musicOn||opMusic.au||BGM_HOLD||mlOn())return;const a=$('bgm');if(!a)return;BGM_MAIN=BGM_MAIN||a.getAttribute('src');const w=bgmWant();if(!w){if(!a.paused){a.pause();a.dataset.k='none';}return;}
   if(a._fading)return;
   if(a.dataset.k==='op'&&w!=='op'&&!a.paused){/* オープニングの曲は、ふっと消してから切りかえる */a._fading=1;let v=a.volume;const iv=setInterval(()=>{v-=0.03;if(v<=0.02){clearInterval(iv);a._fading=0;a.pause();a.dataset.k='none';musicSync();}else a.volume=v;},80);return;}
   if((a.dataset.k||'main')!==w){a.dataset.k=w;a.src=w==='op'?OP_BGM:w==='pro'?PRO_BGM:BGM_MAIN;a.volume=w==='main'?BGM_VOL.main:w==='pro'?BGM_VOL.pro:0.5;const p=a.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
@@ -7529,15 +7529,31 @@ const mlN=u=>Math.max(1,Math.round(u.a)-Math.round(u.b));
 function mlvLines(r){const L=[[r.old?esc(r.name)+'は ためていた力を ときはなった！':esc(r.name)+'は レベル'+r.lv+'に なった！',0]];
   for(const [k,l] of MLK){const u=r.up[k];if(!u)continue;L.push([l+'の力が <b>'+mlN(u)+'</b> のびた！',0]);if(rank(u.a)!==rank(u.b))L.push(['やったぞ！ '+l+'が <b>'+rank(u.a)+'ランク</b>に とどいた！',1]);}
   for(const t of r.ex)L.push([t,1]);if(r.cap)L.push(['伸びしろが 広がった！'+(r.cap[0]!==r.cap[1]?'（'+r.cap[0]+'→'+r.cap[1]+'）':''),1]);if(r.fame)L.push(['名前が 世に知れわたった！ 人気 +'+r.fame,1]);return L;}
-const MLP={o:null,i:0,all:0,end:0,tm:[]};
-function mlSnd(up,d){MLP.tm.push(setTimeout(()=>{if(!musicOn||$('pop').hidden)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime;(up?[[392,0,.09],[523,.1,.09],[494,.2,.09],[659,.3,.09],[784,.42,.28]]:[[440,0,.05]]).forEach(([f,a,l])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(up?.09:.05,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+l);o.connect(g).connect(actx.destination);o.start(t+a);o.stop(t+a+l+.02);});}catch(e){}},d));}
-function mlStop(){MLP.tm.forEach(clearTimeout);MLP.tm=[];}
+/* ver.689：レベルアップの窓。はじめに短い曲（オリジナル）が鳴って、文字は1文字ずつ、しゃべるように流れる */
+const MLP={o:null,i:0,all:0,k:'',typing:false,tm:[],vo:null,w:0};
+function mlNotes(L,type,vol){if(!musicOn)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime+.02;if(!MLP.vo){MLP.vo=actx.createGain();MLP.vo.connect(actx.destination);}
+  for(const [f,a,l] of L){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t+a);g.gain.linearRampToValueAtTime(vol,t+a+.008);g.gain.setValueAtTime(vol*.8,t+a+l*.6);g.gain.linearRampToValueAtTime(.0001,t+a+l);o.connect(g).connect(MLP.vo);o.start(t+a);o.stop(t+a+l+.02);}}catch(e){}}
+function mlFan(){mlNotes([[587,0,.12],[740,.13,.12],[880,.26,.12],[988,.39,.24],[880,.65,.12],[988,.78,.12],[1175,.91,.7]],'square',.06);mlNotes([[440,0,.12],[587,.13,.12],[740,.26,.12],[784,.39,.24],[740,.65,.12],[784,.78,.12],[880,.91,.7]],'square',.03);mlNotes([[147,0,.36],[196,.39,.24],[220,.65,.24],[147,.91,.7]],'triangle',.13);}
+function mlRankSnd(){mlNotes([[880,0,.08],[1109,.09,.08],[1319,.18,.08],[1760,.27,.32]],'square',.06);}
+function mlPip(){mlNotes([[523,0,.028]],'square',.04);}
+function mlQuiet(){if(MLP.vo){try{MLP.vo.disconnect();}catch(e){}MLP.vo=null;}}
+function mlStop(){MLP.tm.forEach(clearTimeout);MLP.tm=[];MLP.typing=false;}
+/* 窓が出ているあいだは、ふだんの曲を休ませる（閉じたらもどる） */
+function mlOn(){const e=$('pop');return !!(e&&!e.hidden&&e.querySelector('.mlv'));}
+function mlHush(){if(!musicOn)return;try{$('bgm').pause();}catch(e){}if(MLP.w)return;MLP.w=setInterval(()=>{if(mlOn())return;clearInterval(MLP.w);MLP.w=0;mlStop();mlQuiet();try{musicPlay();}catch(e){}},300);}
+function mlFin(){mlStop();const b=$('pop').querySelector('.mlv');if(b){b.querySelectorAll('.mc').forEach(c=>c.classList.add('on'));b.classList.add('fin');}}
+function mlType(el){const lines=[...el.querySelectorAll('.ml')].map(d=>{const C=[];const w=document.createTreeWalker(d,4);const T=[];let n;while(n=w.nextNode())T.push(n);
+    for(const x of T){const f=document.createDocumentFragment();for(const ch of [...x.nodeValue]){if(!ch.trim()){f.appendChild(document.createTextNode(ch));continue;}const c=document.createElement('span');c.className='mc';c.textContent=ch;C.push(c);f.appendChild(c);}x.replaceWith(f);}return {C,up:d.classList.contains('up')};});
+  MLP.typing=true;let a=0,b=0;const go=ms=>{MLP.tm=[setTimeout(step,ms)];};
+  const step=()=>{if(!mlOn()){mlStop();return;}const L=lines[a];if(!L){mlFin();return;}if(b===0&&L.up)mlRankSnd();const c=L.C[b++];if(c){c.classList.add('on');if(b>1&&!/[！。、]/.test(c.textContent))mlPip();}
+    if(b>=L.C.length){a++;b=0;go(lines[a]?(lines[a].up?520:380):60);}else go(52);};go(200);}
 function mlvPop(o,el){if(MLP.o!==o){MLP.o=o;MLP.i=0;MLP.all=o.mlvup.length>6?1:0;const w=r=>{const m=S.manga.find(x=>x.id===r.id);return m&&m.status==='serial'?0:1;};o.mlvup.sort((a,b)=>w(a)-w(b));}
-  mlStop();const A=o.mlvup,n=A.length;let h='<div class="box mlv'+(MLP.all?' fin':'')+'"'+(MLP.all?'':' data-act="mlnext"')+'>';
-  if(MLP.all){MLP.end=0;h+='<h3 id="pop-h" style="color:#fff">先生のレベルアップ</h3><div style="max-height:52vh;overflow:auto">'+A.map(r=>'<div style="border-top:1px solid #555;padding:8px 0;font-size:18px;line-height:1.5"><b>'+esc(r.name)+'</b>　Lv.'+r.lv+'<br>'+MLK.filter(([k])=>r.up[k]).map(([k,l])=>{const u=r.up[k],c=rank(u.a)!==rank(u.b);return '<span style="white-space:nowrap'+(c?';color:#ffd970':'')+'">'+l+' +'+mlN(u)+(c?'（'+rank(u.b)+'→'+rank(u.a)+'）':'')+'</span>';}).concat(r.ex.map(esc),r.cap?['伸びしろアップ']:[],r.fame?['人気 +'+r.fame]:[]).join('　')+'</div>').join('')+'</div><div class="row"><button class="btn pri" data-act="popok">とじる</button></div></div>';}
-  else{const L=mlvLines(A[MLP.i]);const st=480;MLP.end=performance.now()+(L.length-1)*st;L.forEach((x,i)=>mlSnd(x[1],i*st));
-    h+='<h3 id="pop-h" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">先生のレベルアップ</h3><div class="mlb">'+L.map((x,i)=>'<div class="ml'+(x[1]?' up':'')+'" style="animation-delay:'+i*st+'ms">▶ '+x[0].replace(/<b>|<\/b>/g,'').split(' ').map(w=>'<span style="white-space:nowrap">'+w+'</span>').join(' ')+'</div>').join('')+'</div><div class="row" style="justify-content:space-between">'+(n>1?'<button class="btn" data-act="mlall">まとめて見る</button>':'<span></span>')+'<button class="btn pri" data-act="mlnext">'+(MLP.i<n-1?'つぎへ（'+(MLP.i+1)+'/'+n+'）':'とじる')+'</button></div></div>';}
-  el.innerHTML=h;el.hidden=false;}
+  {const k=MLP.i+'/'+MLP.all;if(MLP.k===k&&MLP.d===o&&mlOn())return;MLP.k=k;MLP.d=o;}
+  mlStop();mlQuiet();const A=o.mlvup,n=A.length;let h='<div class="box mlv'+(MLP.all?' fin':'')+'"'+(MLP.all?'':' data-act="mlnext"')+'>';
+  if(MLP.all){h+='<h3 id="pop-h" style="color:#fff">先生のレベルアップ</h3><div style="max-height:52vh;overflow:auto">'+A.map(r=>'<div style="border-top:1px solid #555;padding:8px 0;font-size:18px;line-height:1.5"><b>'+esc(r.name)+'</b>　Lv.'+r.lv+'<br>'+MLK.filter(([k])=>r.up[k]).map(([k,l])=>{const u=r.up[k],c=rank(u.a)!==rank(u.b);return '<span style="white-space:nowrap'+(c?';color:#ffd970':'')+'">'+l+' +'+mlN(u)+(c?'（'+rank(u.b)+'→'+rank(u.a)+'）':'')+'</span>';}).concat(r.ex.map(esc),r.cap?['伸びしろアップ']:[],r.fame?['人気 +'+r.fame]:[]).join('　')+'</div>').join('')+'</div><div class="row"><button class="btn pri" data-act="popok">とじる</button></div></div>';}
+  else{const L=mlvLines(A[MLP.i]);
+    h+='<h3 id="pop-h" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">先生のレベルアップ</h3><div class="mlb">'+L.map((x,i)=>'<div class="ml'+(x[1]?' up':'')+'">▶ '+x[0].replace(/<b>|<\/b>/g,'').split(' ').map(w=>'<span style="white-space:nowrap">'+w+'</span>').join(' ')+'</div>').join('')+'</div><div class="row" style="justify-content:space-between">'+(n>1?'<button class="btn" data-act="mlall">まとめて見る</button>':'<span></span>')+'<button class="btn pri" data-act="mlnext">'+(MLP.i<n-1?'つぎへ（'+(MLP.i+1)+'/'+n+'）':'とじる')+'</button></div></div>';}
+  el.innerHTML=h;el.hidden=false;mlHush();mlFan();if(!MLP.all)mlType(el);}
 /* ===== 辞典：長い説明はここにまとめる（各画面の「？」からも、その画面のぶんだけ開ける） ===== */
 const JC=[['j_kihon','きほん'],['j_manga','漫画家'],['j_zasshi','雑誌'],['j_kane','お金'],['j_shain','社員']];
 const JI=[
@@ -8681,7 +8697,7 @@ document.addEventListener('click',e=>{
   if(OP&&!OP.enter&&!e.target.closest('[data-act]')){e.preventDefault();opTap();return;}
   if(S&&S.intro&&!OP&&!sheet&&$('pop').hidden&&!e.target.closest('[data-act=bgm]')){e.preventDefault();introNext();return;}
   let b=e.target.closest('[data-act]');if(!b&&!(S&&S.placeMode))b=nearBub(e);if(!b||b.disabled||busy)return;
-  if(b.dataset.act==='bgm'){musicToggle();sfx();return;}
+  if(b.dataset.act==='bgm'){musicToggle();sfx();return;}if(b.dataset.act==='mlnext'){act(b);return;}/* 文字送りは、押した瞬間に */
   busy=true;b.classList.add('pressed');sfx();
   setTimeout(()=>{busy=false;b.classList.remove('pressed');act(b);},400);
 });
@@ -8822,7 +8838,7 @@ function actRest(a,arg,b){
     case 'phoneorder':{const c=1e5*eraF();if(S.money<c||(S.flags.phone||0)>=1)break;S.money-=c;S.feeAcc=(S.feeAcc||0)+c;S.flags.phone=2;say('社長','電話線を申し込んだ。明日には開通するそうだ。');save();drawSheet();render();break;}
     case 'placemode':{S.placeMode=false;break;}
     case 'placeend':{S.placeMode=false;save();render();break;}
-    case 'mlnext':{if(performance.now()<MLP.end){MLP.end=0;mlStop();const b=$('pop').querySelector('.mlv');if(b)b.classList.add('fin');break;}
+    case 'mlnext':{if(MLP.typing){mlFin();break;}
       const o=(S.popups||[])[0];if(o&&o.mlvup&&MLP.o===o&&MLP.i<o.mlvup.length-1){MLP.i++;mlvPop(o,$('pop'));break;}mlStop();MLP.o=null;act({dataset:{act:'popok'}});break;}
     case 'mlall':{MLP.all=1;const o=(S.popups||[])[0];if(o&&o.mlvup)mlvPop(o,$('pop'));break;}
     case 'jo':JO=JO===arg?'':arg;drawSheet();break;
@@ -11811,7 +11827,7 @@ cv.addEventListener('click',e=>{
 // ===== 音楽 =====
 let musicOn=true;try{musicOn=localStorage.getItem('henshu-bgm')!=='off';}catch(e){}
 function musicUI(){const b=$('bgmbtn');b.classList.toggle('off',!musicOn);b.setAttribute('aria-pressed',String(musicOn));b.setAttribute('aria-label',musicOn?'音楽を止める':'音楽を流す');}
-function musicPlay(){if(typeof opMusic!=='undefined'&&opMusic.au)return;const a=$('bgm');musicSync();if(BGM_HOLD||!bgmWant()||a.dataset.k==='none')return;const k=a.dataset.k||'main';a.volume=k==='main'?BGM_VOL.main:k==='pro'?BGM_VOL.pro:0.5;if(musicOn&&a.paused){const p=a.play();if(p&&p.catch)p.catch(()=>{});}}
+function musicPlay(){if(typeof opMusic!=='undefined'&&opMusic.au)return;const a=$('bgm');musicSync();if(BGM_HOLD||mlOn()||!bgmWant()||a.dataset.k==='none')return;const k=a.dataset.k||'main';a.volume=k==='main'?BGM_VOL.main:k==='pro'?BGM_VOL.pro:0.5;if(musicOn&&a.paused){const p=a.play();if(p&&p.catch)p.catch(()=>{});}}
 function musicToggle(){musicOn=!musicOn;try{localStorage.setItem('henshu-bgm',musicOn?'on':'off');}catch(e){}if(musicOn)musicPlay();else{$('bgm').pause();if(opMusic.au){opMusic.au.pause();opMusic.au=null;}}musicUI();}
 document.addEventListener('pointerdown',()=>musicPlay(),{once:true});
 musicUI();
