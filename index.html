@@ -81,6 +81,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #onav .clk{font-family:var(--f-dot);font-size:15px;background:rgba(43,42,38,.85);color:#fffdf6;border-radius:6px;padding:4px 8px;white-space:nowrap}
 .ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.ctl button.hot{border-color:#6ad1ff;color:#6ad1ff}
 .ctl button{height:46px;border-radius:6px;border:3px solid var(--sub);background:var(--panel2);color:var(--fg);font-family:var(--f-dot);font-size:16px;white-space:nowrap;padding:0 2px;letter-spacing:-.04em}
+.ctl button.stk,.cmds .cmd.stk{line-height:1.15!important;font-size:16px!important}.icl{display:block;font-size:.95em}#ctl{margin-top:7px!important}@media (max-height:720px){.icl{display:none}.ctl button.stk,.cmds .cmd.stk{font-size:17px!important}}@media (max-width:429px){#hud .date{font-size:18px}#hud .money{font-size:19px;letter-spacing:-.04em}}@media (max-width:400px){#hud{gap:5px!important;padding-left:8px!important;padding-right:8px!important}#hud .date{font-size:15px!important;letter-spacing:-.06em}#hud .money{font-size:16px!important;letter-spacing:-.06em}#hud button{padding-left:6px!important;padding-right:6px!important;font-size:14px!important}}
 .ctl button.on{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
 .bub.sign{transform:translate(-50%,0);background:#3a2a22;color:#fffdf6;border-color:#3a2a22;font-size:13px;line-height:1.4}
 .bub.sign::after{display:none}
@@ -716,7 +717,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='686';
+const GAME_VER='687';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -7084,6 +7085,8 @@ function render(){if(S&&IS_APP&&sheet!=='title')freeCheck();if(S&&S.demoDue&&!OP
    if(cs&&!tall&&cN-nC>=2){const sb=$('ctl').querySelector('[data-arg=hisho]');if(sb){sb.classList.add('cmd');cs.appendChild(sb);nC++;cN--;}}
    const N=Math.max(nC,cN);
    const row=(el,n)=>{el.style.gridTemplateColumns='repeat('+n+',calc((100% - '+((N-1)*5)+'px) / '+N+'))';el.style.justifyContent='center';el.style.columnGap='5px';};
+   /* ver.687：1段に6つ以上ならぶときは、絵文字と文字を2段にして、枠からはみ出さないようにする */
+   for(const el of [$('ctl'),cs])if(el)for(const b of el.querySelectorAll('button')){if(b.id==='cmd-mag'||b.querySelector('.icl'))continue;b.classList.remove('stk');if(N<6||b.hidden||b.children.length>1)continue;const m=b.textContent.trim().match(/^(\S{1,3}) (\S{2,4})$/);if(m&&!b.querySelector('.badge')&&/[^\u3040-\u30ff\u4e00-\u9fff0-9A-Za-z]/.test(m[1])){b.innerHTML='<span class="icl">'+m[1]+'</span>'+m[2];b.classList.add('stk');}}
    row($('ctl'),cN);if(cs){cs.style.gridAutoFlow='row';row(cs,nC);}}}
   $('money').textContent=yen(S.money);
   const mag=S.mag;
