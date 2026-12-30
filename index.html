@@ -725,7 +725,7 @@ function titleFor(g){const w=TITLE_W[g]||TITLE_W['ストーリー'];const used=n
   /* 続編は作らない：言葉を組み合わせて新しいタイトル */const P=titleParts(g);for(let k=0;k<60;k++){let t;try{t=tgOne(g);}catch(e){t=pick(P[0])+pick(P[1]);}if(!used.has(t)&&!TG_NG.has(t)&&t.length<=13&&!/(..).*\1/.test(t))return t;}if(free.length)return pick(free);for(const gg of Object.keys(TITLE_P)){const Q=titleParts(gg);for(let k=0;k<20;k++){const t=pick(Q[0])+pick(Q[1]);if(!used.has(t))return t;}}return pick(P[0])+pick(P[1]);}
 
 /* タイトル画面に出すバージョン（新しくするたびにここを上げる） */
-const GAME_VER='689';
+const GAME_VER='690';
 const START_Y=1980;/* ゲームは1980年1月から1999年12月まで（20年） */
 function freshState(){
   uid=1;
@@ -4684,13 +4684,16 @@ function wbuyWin(wp){const B=S.wbuy;B.won=1;S.won={y:S.y,m:S.m};const W=S.wall=S
    ゲーム→アプリ：webkit.messageHandlers.store.postMessage({cmd:'status'|'buy'|'restore'})
    アプリ→ゲーム：window.__store({type:'status',paid:true|false,price:'¥800'}) / {type:'buy',result:'ok'|'cancel'|'pending'|'fail'} / {type:'restore',result:'ok'|'none'|'fail'} */
 const STORE_H=(()=>{try{return window.webkit.messageHandlers.store||null;}catch(e){return null;}})(),IS_APP=!!STORE_H;
-let STORE_SIM=false,PAID=false,STORE_PRICE='',STORE_BUSY='',STORE_T=0,STORE_MSG='';try{PAID=IS_APP&&localStorage.getItem('henshu-paid')==='1';}catch(e){}
-const FREE_END_Y=1982,DEMO_TEST=!IS_APP,DEMO_PRICE='800円';
-const storeOn=()=>IS_APP||STORE_SIM,storePrice=()=>STORE_PRICE||DEMO_PRICE;
+/* ver.690：ブラウザ（テスト版）でも、アプリと同じ画面・同じ流れ。「購入」を押すとお金はかからず、買った記録だけが残る */
+const STORE_SIM=!IS_APP;let TPAID=false;try{TPAID=!IS_APP&&localStorage.getItem('henshu-testpaid')==='1';}catch(e){}
+const paidNow=()=>IS_APP?PAID:TPAID;
+let PAID=false,STORE_PRICE='',STORE_BUSY='',STORE_T=0,STORE_MSG='';try{PAID=IS_APP&&localStorage.getItem('henshu-paid')==='1';}catch(e){}
+const FREE_END_Y=1982,DEMO_PRICE='800円';
+const storePrice=()=>STORE_PRICE||DEMO_PRICE;
 /* 無料版の終わりで止めるか（アプリ＝買ったかどうか／ブラウザ＝テスト版を見終わったか） */
-function freeLocked(){return IS_APP?!PAID:!S.demoSeen;}
+function freeLocked(){return IS_APP?!PAID:!(TPAID||S.demoSeen);}
 function storeSend(cmd){if(STORE_BUSY)return;if(cmd!=='status'){STORE_MSG='';STORE_BUSY=cmd;clearTimeout(STORE_T);STORE_T=setTimeout(()=>{if(STORE_BUSY){STORE_BUSY='';storeRedraw();}},180000);storeRedraw();}
-  if(STORE_SIM){setTimeout(()=>window.__store({type:cmd,result:cmd==='buy'?'ok':'none'}),1200);return;}
+  if(STORE_SIM){setTimeout(()=>window.__store({type:cmd,result:cmd==='buy'||TPAID?'ok':'none'}),1200);return;}
   try{STORE_H.postMessage({cmd});}catch(e){STORE_BUSY='';stMsg('App Storeにつながりませんでした');storeRedraw();}}
 function stMsg(t){STORE_MSG=t;toast(t);}
 function storeRedraw(){const g=document.getElementById('demogate');if(g&&g.storeDraw)g.storeDraw();if(sheet==='save')drawSheet();}
@@ -4698,16 +4701,16 @@ function setPaid(v){PAID=!!v;try{if(PAID)localStorage.setItem('henshu-paid','1')
 window.__store=m=>{try{if(!m)return;if(m.price)STORE_PRICE=String(m.price);
   if(m.type==='status'){if(IS_APP&&typeof m.paid==='boolean')setPaid(m.paid);}
   else{STORE_BUSY='';clearTimeout(STORE_T);
-    if(m.result==='ok'){if(IS_APP)setPaid(true);toast(m.type==='buy'?'ありがとうございます！　続きをどうぞ':'購入を復元しました');}
+    if(m.result==='ok'){if(IS_APP)setPaid(true);else{TPAID=true;try{localStorage.setItem('henshu-testpaid','1');}catch(e){}}toast(m.type==='buy'?'ありがとうございます！　続きをどうぞ':'購入を復元しました');}
     else if(m.result==='pending')stMsg('承認待ちです。承認されると、続きが遊べます');
     else if(m.result==='none')stMsg('このApple Accountでの購入は、見つかりませんでした');
     else if(m.result==='fail')stMsg('うまくいきませんでした。少し待って、もう一度ためしてください');}
   const g=document.getElementById('demogate');if((PAID||(STORE_SIM&&m.result==='ok'))&&g&&g.storeGo)g.storeGo();else storeRedraw();}catch(e){console.error(e);}};
 if(IS_APP)setTimeout(()=>storeSend('status'),0);
 /* 1983年より先のデータを開いたとき（スロットなど）も、買っていなければ区切りの画面へ */
-function freeCheck(){if(!S||S.over)return;if(IS_APP&&PAID){if(S.demoDue){S.demoDue=0;S.paused=false;}return;}if(IS_APP&&S.y>FREE_END_Y&&!S.demoDue){S.demoDue=1;S.skip=false;S.paused=true;}}
+function freeCheck(){if(!S||S.over)return;if(paidNow()){if(S.demoDue){S.demoDue=0;S.paused=false;}return;}if(IS_APP&&S.y>FREE_END_Y&&!S.demoDue){S.demoDue=1;S.skip=false;S.paused=true;}}
 /* 無料版のおわり：桐生からの電話（引き）→ 体験版の画面。後半テスト用に、ここのデータを別に保存しておく */
-function demoSnap(){if(IS_APP)return;try{const c=JSON.parse(JSON.stringify(S));c.demoSeen=1;c.demoDue=0;c.paused=false;c.skip=false;LS.set(SAVEKEY+'-sdemo',JSON.stringify({S:c,uid,meta:(FREE_END_Y+1)+'年1月・'+(S.mag&&S.mag.name||'')+'・'+yen(S.money)}));}catch(e){}}
+function demoSnap(){if(IS_APP||!S.demoDue)return;try{const c=JSON.parse(JSON.stringify(S));c.demoSeen=1;c.demoDue=0;c.paused=false;c.skip=false;LS.set(SAVEKEY+'-sdemo',JSON.stringify({S:c,uid,meta:(FREE_END_Y+1)+'年1月・'+(S.mag&&S.mag.name||'')+'・'+yen(S.money)}));}catch(e){}}
 function demoScene(cb){const L=[['nar',FREE_END_Y+'年12月31日。年の瀬の編集部に、電話が鳴った。'],['kiryu','……よう。まだ生きてたか。'],['kiryu',(FREE_END_Y-1980)+'年ももつとはな。……ご苦労なこった。'],['pres','桐生……。何の用だ。'],
     ['kiryu','礼を言おうと思ってな。お前のところの新人、いい腕してるじゃないか。'],['kiryu','……来年、うちがもらう。'],['pres','なんだと……！'],
     ['kiryu','叔父さんも、お前の小さな雑誌が目ざわりになってきたらしい。……さて、踏みつぶすのは、どっちが先かな。'],['kiryu','せいぜい、いい夢を見ておけ。……社長さん。'],['nar','電話は、一方的に切れた。'],['nar','受話器をにぎる手に、力がこもった。'],['nar','窓の外に、'+(FREE_END_Y+1)+'年の雪が降りはじめていた。']];
@@ -4733,33 +4736,25 @@ function demoGate(){if(document.getElementById('demogate'))return;demoSnap();con
   const btn='width:100%;font-size:19px;padding:12px;margin-top:10px';
   const step0=()=>{ov.innerHTML='<div style="'+box+';animation:dgfade 1.6s ease 1.8s both"><div style="font-size:24px;text-align:center;margin-bottom:10px">'+(FREE_END_Y)+'年12月</div>'
     +'<div style="font-size:19px;line-height:1.8">'+esc(coName())+'の社長、おつかれさまでした。<br>ここまで遊んでくれて、ありがとう！</div>'
-    +'<div style="font-size:19px;line-height:1.8;margin-top:12px;padding:12px;border-radius:10px;background:rgba(201,162,74,0.15)"><b>無料版はここまでになります。</b><br>この後、<b>アニメ化</b>や<b>自社ビル設立</b>、<b>3冊同時展開</b>、そして<b>桐生との決着</b>、大ボス・<b>叔父の会社を倒す</b>までが後半になります。<br>それ以外にも、いろいろなシナリオを用意しています。<br>'+(storeOn()?'続きは<b>買い切り</b>。1回のお買い上げで、1999年の最後まで遊べます。<br>いまの会社のまま、すぐに続けられます。':'製品版（'+DEMO_PRICE+'の予定）を、ぜひお買い上げください。')+'</div>'+'<button class="btn pri" data-dg="next" style="'+btn+'">次へ</button></div>';};
-  const stepBuy=()=>{const dis=STORE_BUSY?' disabled':'';ov.innerHTML='<div style="'+box+'"><div style="font-size:26px;text-align:center;margin-bottom:8px">続きを遊ぶ</div>'
+    +'<div style="font-size:19px;line-height:1.8;margin-top:12px;padding:12px;border-radius:10px;background:rgba(201,162,74,0.15)"><b>無料版はここまでになります。</b><br>この後、<b>アニメ化</b>や<b>自社ビル設立</b>、<b>3冊同時展開</b>、そして<b>桐生との決着</b>、大ボス・<b>叔父の会社を倒す</b>までが後半になります。<br>それ以外にも、いろいろなシナリオを用意しています。<br>続きは<b>買い切り</b>。1回のお買い上げで、1999年の最後まで遊べます。<br>いまの会社のまま、すぐに続けられます。</div>'+'<button class="btn pri" data-dg="next" style="'+btn+'">次へ</button></div>';};
+  const stepBuy=()=>{const dis=STORE_BUSY?' disabled':'';ov.innerHTML='<div style="'+box+'"><div style="font-size:26px;text-align:center;margin-bottom:8px">続きを遊ぶ</div>'+(IS_APP?'':'<div style="font-size:18px;line-height:1.6;text-align:center;color:#1a1410;background:#ffd970;border-radius:8px;padding:8px;margin-bottom:10px">テスト版：お金はかかりません</div>')
     +'<div style="font-size:19px;line-height:1.8">・1983年から、1999年のエンディングまで<br>・いまの会社のまま、続きから<br>・買い切り。追加の課金はありません</div>'
     +'<button class="btn pri" data-dg="buy"'+dis+' style="'+btn+';font-size:22px;padding:15px">'+(STORE_BUSY==='buy'?'App Storeに接続中……':'続きを購入する（'+esc(storePrice())+'）')+'</button>'
     +'<button class="btn" data-dg="restore"'+dis+' style="'+btn+'">'+(STORE_BUSY==='restore'?'確認しています……':'購入を復元')+'</button>'
     +'<button class="btn" data-dg="title"'+dis+' style="'+btn+'">タイトルに戻る</button>'
     +(STORE_MSG&&!STORE_BUSY?'<div style="font-size:18px;line-height:1.6;color:#ffd970;margin-top:12px;text-align:center">'+esc(STORE_MSG)+'</div>':'')
     +'<div style="font-size:16px;line-height:1.6;color:#cfc6ae;margin-top:12px">前に買ったことがある人は「購入を復元」を押してください（お金はかかりません）。<br>ここまでのデータは、保存されています。</div></div>';};
-  if(storeOn()){ov.storeDraw=()=>{if(ov.atBuy)stepBuy();};ov.storeGo=()=>{ov.remove();if(STORE_SIM){STORE_SIM=false;S.demoDue=0;toast('（テスト）購入できたときの動きです');}else S.demoDue=0;S.paused=false;save();render();showPop();};}
-  const step1=()=>{if(storeOn()){ov.atBuy=1;return stepBuy();}ov.innerHTML='<div style="'+box+';animation:dgfade .5s ease both"><div style="font-size:24px;text-align:center;margin-bottom:10px">'+(FREE_END_Y)+'年12月</div>'
-    +(DEMO_TEST?'<div style="font-size:18px;margin-top:16px">ひとつだけ教えてください。<br><b>お金を払ってでも、続きを遊びたいと思いましたか？</b></div>'
-      +[['yes','払ってでも、続きを遊びたい'],['maybe','値段しだいで、考える'],['no','そこまでではない']].map(([k,l])=>'<button class="btn" data-dg="'+k+'" style="'+btn+'">'+l+'</button>').join('')
-      :'<button class="btn pri" data-dg="buy" style="'+btn+'">続きを購入する（'+DEMO_PRICE+'）</button><button class="btn" data-dg="restore" style="'+btn+'">購入を復元</button>')+'</div>';};
-  const L={yes:'払ってでも、続きを遊びたい',maybe:'値段しだいで、考える',no:'そこまでではない'};
-  const step2=k=>{S.demoAns=k;save();ov.innerHTML='<div style="'+box+'"><div style="font-size:19px;line-height:1.8">答え：<b>'+L[k]+'</b><br><span style="font-size:16px;color:#cfc6ae">テストプレイのメモにも書いてもらえると、うれしいです。</span></div>'
-    +'<div style="font-size:17px;margin-top:14px;color:#cfc6ae">後半は、ただいま制作中です。完成を楽しみに待っていてください！</div>'
-    +'<button class="btn pri" data-dg="stop" style="'+btn+'">次へ</button></div>';};
-  const stop=()=>{ov.innerHTML='<div style="'+box+'"><div style="font-size:20px;line-height:1.8;text-align:center">遊んでくれて、ありがとうございました！<br></div><button class="btn pri" data-dg="title" style="'+btn+'">タイトルに戻る</button></div>';};
+  {ov.storeDraw=()=>{if(ov.atBuy)stepBuy();};ov.storeGo=()=>{ov.remove();if(!IS_APP)S.demoSeen=1;S.demoDue=0;S.paused=false;save();render();showPop();};}
+  const step1=()=>{ov.atBuy=1;stepBuy();};
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-dg]');if(!b)return;sfx();const k=b.dataset.dg;
-    if(k==='next')return step1();if(L[k])return step2(k);if(k==='stop')return stop();
-    if(k==='title'){if(STORE_SIM){STORE_SIM=false;S.demoDue=0;}S.saved=true;save();ov.remove();sheet='title';drawSheet();render();return;}
+    if(k==='next')return step1();
+    if(k==='title'){if(!S.demoDue)S.paused=false;S.saved=true;save();ov.remove();sheet='title';drawSheet();render();return;}
     if(k==='go'){S.demoSeen=1;S.demoDue=0;S.paused=false;save();ov.remove();render();showPop();return;}
     if(k==='buy'||k==='restore')storeSend(k);});
   document.body.appendChild(ov);step0();}
 /* ver.686：区切りの画面を、取りこぼさず出す見張り */
 setInterval(()=>{try{if(!S||!S.demoDue||S.over||OP||SPLASH||sheet==='title'||document.getElementById('demogate')||(S.popups&&S.popups.length)||!$('pop').hidden)return;
-  if([...document.body.children].some(e=>e.style&&e.style.position==='fixed'&&!e.hidden&&+e.style.zIndex>=9000))return;if(IS_APP&&PAID)return freeCheck();if(sheet){sheet=null;closeSheet();}demoGate();}catch(e){}},900);
+  if([...document.body.children].some(e=>e.style&&e.style.position==='fixed'&&!e.hidden&&+e.style.zIndex>=9000))return;if(paidNow())return freeCheck();if(sheet){sheet=null;closeSheet();}demoGate();}catch(e){}},900);
 /* 解任から再出発までをつなぐ */
 function kPub(){return S.kiryuPub||KIRYU_PUB;}
 function oustHTML(){const sc=byRole('zatsumu').find(x=>!x.hidden);return '<div class="box" style="border-color:#ff7050"><h3 id="pop-h" style="color:#ff9070">会議室へ</h3><div class="quote" style="font-size:18px;line-height:1.8">'+(sc?'秘書・'+esc(sc.name)+'「社長……。会議室で、編集長と部長のみなさんがお待ちです。<br>……なんだか、ようすが変です。」':'「社長、会議室へ。幹部全員がお待ちです。」')+'</div><button class="btn pri" data-act="riv" data-arg="oust" style="width:100%;font-size:19px">会議室へ行く</button></div>';}
@@ -5870,7 +5865,7 @@ function gAsk(t,ok,yes,no,ng){const o=document.createElement('div');o.style.cssT
   o.innerHTML='<div style="max-width:420px;width:100%;border:2px solid #c9a24a;border-radius:14px;background:#211b15;color:#fffdf6;padding:18px 16px;box-shadow:0 8px 30px rgba(0,0,0,.6)"><div class="t" style="font-size:20px;line-height:1.7;text-align:center;margin:6px 0 14px">'+t+'</div><div class="row" style="justify-content:center;gap:10px"><button class="btn pri" style="font-size:19px;min-width:120px" data-g="y">'+(yes||'はい')+'</button><button class="btn" style="font-size:19px;min-width:120px" data-g="n">'+(no||'やめる')+'</button></div></div>';
   o.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;e.stopPropagation();try{sfx();}catch(x){}o.remove();if(b.dataset.g==='y')ok();else if(ng)ng();},true);document.body.appendChild(o);}
 function wipeAll(){for(const k of [SAVEKEY,SAVEKEY+'-s1',SAVEKEY+'-s2',SAVEKEY+'-s3',SAVEKEY+'-sdemo',SAVEKEY+'-rec',SAVEKEY+'-rsok'])LS.remove(k);$('pop').hidden=true;$('pop').innerHTML='';freshState();S.saved=false;tab=null;sheet='title';drawSheet();render();toast('セーブデータをすべて消しました');}
-function storeTest(){if(!load()){toast('先に、セーブデータが必要です');return;}migrate();S.saved=true;sheet=null;closeSheet();render();STORE_SIM=true;S.paused=true;demoGate();}
+function storeTest(){if(!load()){toast('先に、セーブデータが必要です');return;}migrate();S.saved=true;sheet=null;closeSheet();render();STORE_MSG='';S.paused=true;demoGate();}
 function loadDemo(){try{const d=LS.get(SAVEKEY+'-sdemo');if(d){LS.set(SAVEKEY,d);if(load()){migrate();S.saved=true;sheet=null;closeSheet();render();toast('無料版のおわりから再開しました');setTimeout(showPop,50);}}}catch(e){toast('読みこめませんでした');}}
 function zkPool(){return S.manga.filter(m=>m.status==='stock'&&!m.senpai);}
 function zkCan(){const n=(S.zkLog||[]).filter(z=>z.y===S.y).length;return !S.zkPending&&S.mag.launched&&zkPool().length>=6&&n<2&&!(S.zkLog||[]).some(z=>z.t===S.turns);}
@@ -7079,7 +7074,7 @@ function rkStatus(){try{if(!S.ousted||!S.mag.launched)return '';if(S._rkT!==S.tu
 function triAfter(r){return !S.tri||(r.y*12+r.m>S.tri.y*12+S.tri.m);}
 function yearlyOf(y){S.yearly=S.yearly||{};if(S.tri&&y===S.tri.y)return (S.records||[]).filter(r=>r.y===y&&triAfter(r)).reduce((a,x)=>a+x.inc,0);if(S.yearly[y]==null){const rs=(S.records||[]).filter(r=>r.y===y);if(rs.length)S.yearly[y]=rs.reduce((a,x)=>a+x.inc,0);}return S.yearly[y]||0;}
 function nextTitle(){for(let i=S.titleIdx+1;i<TITLES.length;i++)if(TITLES[i][0]>1)return TITLES[i];return null;}
-function render(){if(S&&IS_APP&&sheet!=='title')freeCheck();if(S&&S.demoDue&&!OP&&sheet!=='title'&&!document.getElementById('demogate')&&!(S.popups&&S.popups.length))setTimeout(()=>{if(sheet!=='title'&&!(S.popups&&S.popups.length)&&$('pop').hidden)demoGate();},0);if(S&&S.view==='sub'&&!(S.sub&&subMag()))S.view='henshu';
+function render(){if(S&&sheet!=='title')freeCheck();if(S&&S.demoDue&&!OP&&sheet!=='title'&&!document.getElementById('demogate')&&!(S.popups&&S.popups.length))setTimeout(()=>{if(sheet!=='title'&&!(S.popups&&S.popups.length)&&$('pop').hidden)demoGate();},0);if(S&&S.view==='sub'&&!(S.sub&&subMag()))S.view='henshu';
   {const now=yearlyOf(S.y),last=yearlyOf(S.y-1);const nt=nextTitle();
    const sh=v=>v>=1e8?(v/1e8).toFixed(2)+'億':Math.round(v/1e4).toLocaleString()+'万';
    const pr=(S.records||[]).filter(r=>r.y===S.y&&triAfter(r)).reduce((a,x)=>a+x.inc-x.out,0);
